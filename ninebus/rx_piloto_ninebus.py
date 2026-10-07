@@ -92,7 +92,13 @@ RELES = {  # nombre: (tension, corriente, linea protegida, linea adyacente mas l
 R_ALCANCE_Z1 = 15.0 / K_SEC    # 62.5 ohm prim (15 ohm sec en Bera Fig. 3)
 R_ALCANCE_Z2 = 25.0 / K_SEC    # 104.16 ohm prim (25 ohm sec en Bera Fig. 3)
 R_ALCANCE = R_ALCANCE_Z2       # compatibilidad hacia atras
-TECHO = 0.0                    # techo horizontal (Bera Fig. 3)
+# Forma del cuadrilatero (Ber23 dice "quadrilateral" y Z1 = 80 %, sin dar la geometria): forma
+# usual de los reles numericos. 7-oct: reemplaza el rectangulo del 1-oct (techo horizontal, lado
+# izquierdo en R = 0, base en X = 0)
+IZQ = 110.0                    # lado izquierdo: recta desde el origen a 110 grados
+TECHO = -10.0                  # techo (alcance reactivo) inclinado -10 grados: no sobrealcanza con carga exportada
+DIR_INF = -10.0                # base: direccional desde el origen a -10 grados (fallas resistivas cercanas)
+# lado derecho (alcance resistivo): paralelo al angulo de la linea, corta el eje R en R_ALCANCE de cada zona
 
 
 XC_SERIE = 42.58              # capacitor serie de Line 4-9 (en el extremo de Bus 9)
@@ -118,12 +124,22 @@ def zonas(linea, adyacente):
     rs = {1: r_z1, 2: r_z2, 3: r_z3}
     
     out = {}
+    tt, td = (math.tan(math.radians(a)) for a in (TECHO, DIR_INF))
+    ci, si = math.cos(math.radians(IZQ)), math.sin(math.radians(IZQ))
+    ca, sa = math.cos(ang), math.sin(ang)
     for k, xr in xs.items():
         ri = rs[k]
-        # Caracteristica cuadrilateral pura en 1.er cuadrante (Fig. 3 de Ber23)
-        # Vertices en sentido horario: (0, 0) -> (0, xr) -> (ri, xr_top) -> (ri, 0)
-        xr_top = xr + ri * math.tan(math.radians(TECHO))
-        out[k] = np.array([(0.0, 0.0), (0.0, xr), (ri, xr_top), (ri, 0.0)])
+        rr = xr * ca / sa                # punto de ajuste sobre el angulo de la linea: (rr, xr)
+        # techo: X = xr + tan(TECHO) (R - rr) (pasa por el punto de ajuste) ; lado izquierdo:
+        # t (cos IZQ, sin IZQ) ; lado derecho: (ri + u cos ang, u sin ang) ; base: R tan(DIR_INF)
+        t = (xr - tt * rr) / (si - tt * ci)
+        p_izq = (t * ci, t * si)
+        u_top = (xr + tt * (ri - rr)) / (sa - tt * ca)
+        u_bot = td * ri / (sa - td * ca)
+        p_der_arr = (ri + u_top * ca, u_top * sa)
+        p_der_abj = (ri + u_bot * ca, u_bot * sa)
+        # vertices en sentido horario (dentro() lo requiere): origen, izq-arriba, der-arriba, der-abajo
+        out[k] = np.array([(0.0, 0.0), p_izq, p_der_arr, p_der_abj])
     return out
 
 

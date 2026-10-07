@@ -1,0 +1,46 @@
+# --- datos y resultados (no van al repositorio)
+*.csv
+*.csv.gz
+*.gz
+*.npy
+*.npz
+*.png
+*.pdf
+*.svg
+*.html
+*.zip
+*.pfd
+*.dz
+*.txt
+!requirements.txt
+*.json
+*.json.usado
+*.log
+*.bak*
+
+# carpetas de salida de los scripts
+piloto_ninebus/
+matriz_z3_ninebus/
+rx_matriz_z3/
+rx_piloto/
+rx_reinyeccion/
+rx_mov/
+comparacion_bera/
+crowbar_ninebus/
+crowbar8_ninebus/
+mov_ninebus/
+loc7_ninebus/
+ctrl_dfig_ninebus/
+reinyeccion_ninebus/
+emt_ninebus/
+revision_cache/
+revision_figuras/
+bera_consolidado/
+wind farm data/
+
+# python / jupyter / editores
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.idea/

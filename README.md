@@ -19,7 +19,7 @@ bloqueo por oscilación de potencia (PSB) con relés de distancia convencionales
 | Calibración (1-oct) | T2 uk0 156,1 % ; MOV en el capacitor C (Xc 42,58 Ω, 2,3 pu: 138,5 kV a 10 kA) ; crowbar por deslizamiento (MaxIrotor 2,5 / tbypass 0,07 s con s < 0, es decir 9, 11 y 22 m/s; bloqueado a 8 m/s) |
 | Vientos | 8 / 9 / 11 m/s (22 m/s = 11 m/s en potencia, solo en el piloto). Parque ≈ 54 / 116 / 194 MW ; s = +0,15 / −0,11 / −0,20 |
 | Variantes de la matriz | `DFIG` (8, 9, 11 m/s), `SYNC_EQ` (máquina síncrona equivalente con el mismo P y Q), `SIN_PARQUE` |
-| Relés | 14 relés en los dos extremos de las 7 líneas (DR2'9 = el relé de Ber23 en CTw). Cuadriláteros, Z1 80 %, Z2 120 %, Z3 = línea + 120 % de la adyacente más larga; Z2 0,3 s, Z3 1,0 s; PSB concéntrico de 3 ciclos |
+| Relés | 14 relés en los dos extremos de las 7 líneas (DR2'9 = el relé de Ber23 en CTw). Cuadriláteros (lado izquierdo 110°, techo −10° por el punto de ajuste, blinder resistivo paralelo a la línea con R 62,5 / 104 Ω prim. en Z1 / Z2, direccional −10°), Z1 80 %, Z2 120 %, Z3 = línea + 120 % de la adyacente más larga; Z2 0,3 s, Z3 1,0 s; PSB concéntrico de 3 ciclos |
 | Procesamiento | Butterworth 5.º orden 400 Hz, 32 muestras/ciclo, DFT de un ciclo, lazos AG/BG/CG (k0) y AB/BC/CA, direccional con tensión de memoria |
 
 ## Estructura
@@ -113,9 +113,13 @@ ya se aplicaron al proyecto: pon `DRY_RUN = True` antes de volver a correrlos.
 `Revision_NineBus_vs_Ber23.ipynb`: escenarios de viento; mapas de calor de errores contra Ber23; corrientes en CTw
 modelo vs Bera (ondas, |I1|, |I2|, I2/I1); R-X del piloto y de la matriz (DFIG vs SYNC_EQ vs SIN_PARQUE); efecto infeed
 (K medido vs K aparente); efecto I1/I2; mapas de zonas, Z3 de respaldo, seguridad y estabilidad; impredecibilidad;
-oscilaciones y PSB; crowbar a 8 m/s y MOV. Lee las salidas de los pasos 4 y 5. Ajusta `BASE` y `RAIZ_DATASET` en la
+oscilaciones y PSB; crowbar a 8 m/s y MOV; comparación cuadrilateral vs mho (mismos alcances); comparación porcentual DFIG vs SYNC_EQ vs SIN_PARQUE (tamaño del efecto pareado); EMD y WST; caracterización del infeed (K complejo, punto de operación, alcance vs carga), Z3 con impedancia compensada y cuantificación temporal del infeed en un caso (corrientes, tensiones, K(t), X aparente vs techo de Z3, temporizador). Abre con una sección **Métodos de cálculo** (fasores, lazos, direccional, geometría de las zonas, zona geométrica, factor de infeed, métricas, EMD/WST). Lee las salidas de los pasos 4 y 5. Ajusta `BASE` y `RAIZ_DATASET` en la
 celda de configuración o con las variables de entorno `NB9_BASE` y `NB9_DATASET`. La primera ejecución crea
 `revision_cache\` (rasgos por caso, varios minutos). `construir_notebook_revision.py` regenera el cuaderno.
+
+## Documentación
+
+`docs/matriz_fallas_ninebus.html`: la matriz de fallas (familias, ubicaciones, cómo se arman las fallas en PowerFactory), el modelo calibrado, los relés y zonas, la validación con Ber23, los hallazgos, el infeed y los pendientes. Se abre en el navegador.
 
 ## Datos que no están en el repositorio
 

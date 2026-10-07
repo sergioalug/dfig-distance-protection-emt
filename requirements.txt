@@ -6,3 +6,7 @@ matplotlib
 scipy
 jupyter
 nbformat
+# seccion 14 del notebook (EMD, WST y separabilidad)
+EMD-signal
+kymatio
+scikit-learn

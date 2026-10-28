@@ -1,0 +1,413 @@
+{
+  "version": "1.4",
+  "fecha_congelado": "2026-10-23",
+  "nota": "Criterios fijados ANTES de ejecutar las puertas sobre la campaña completa. Excepción declarada: los umbrales de G5 se escribieron después de ver una comparación preliminar paso/2 frente a paso/4 en 5 casos ancla (g5_preliminar.csv); la comparación con el paso de PRODUCCIÓN no se había visto. Cambiar un criterio exige nueva versión de este archivo, con fecha y motivo, y conservar la anterior.",
+  "G1_integridad": {
+    "manifiesto": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+    "faltantes_max": 0,
+    "distintos_max": 0,
+    "archivos_min": 7009
+  },
+  "G2_cobertura": {
+    "familias_esperadas": {
+      "BASE": {
+        "F1_FALLA": 2730,
+        "F2_Z3_SOSTENIDA": 672,
+        "F3_OSCILACION": 336,
+        "F4_FALLA_EN_OSC": 672,
+        "F5_CARGA": 42,
+        "F6_TENSION": 28,
+        "F7_FALLA_EN_ESTRES": 112,
+        "F8_CONTINGENCIA": 35,
+        "F9_MANIOBRA": 84
+      },
+      "RED_DEBIL": {
+        "F2_Z3_SOSTENIDA": 480,
+        "F3_OSCILACION": 240,
+        "F4_FALLA_EN_OSC": 480,
+        "F5_CARGA": 30,
+        "F6_TENSION": 20,
+        "F8_CONTINGENCIA": 25
+      },
+      "DESPLAZA": {
+        "F2_Z3_SOSTENIDA": 384,
+        "F3_OSCILACION": 192,
+        "F4_FALLA_EN_OSC": 384,
+        "F5_CARGA": 24,
+        "F6_TENSION": 16,
+        "F8_CONTINGENCIA": 20
+      }
+    },
+    "campos_pareados": [
+      "familia",
+      "falla_tipo",
+      "falla_linea_barra",
+      "falla_pct",
+      "falla_pct_desde",
+      "falla_rf_ohm",
+      "falla_dur_s",
+      "n_ciclo",
+      "fac_p",
+      "fac_q",
+      "contingencia",
+      "estres"
+    ],
+    "errores_emt_max": 0,
+    "definiciones": {
+      "BASE": 673,
+      "RED_DEBIL": 255,
+      "DESPLAZA": 255
+    },
+    "contextos": {
+      "BASE": [
+        "DFIG_8",
+        "DFIG_9",
+        "DFIG_11",
+        "SYNC_EQ_8",
+        "SYNC_EQ_9",
+        "SYNC_EQ_11",
+        "SIN_PARQUE_"
+      ],
+      "RED_DEBIL": [
+        "DFIG_9",
+        "DFIG_11",
+        "SYNC_EQ_9",
+        "SYNC_EQ_11",
+        "SIN_PARQUE_"
+      ],
+      "DESPLAZA": [
+        "DFIG_9",
+        "DFIG_11",
+        "SYNC_EQ_9",
+        "SYNC_EQ_11"
+      ]
+    },
+    "casos_totales": 7006
+  },
+  "G3_sanidad": {
+    "no_finitos_permitidos": {
+      "RED_DEBIL": [
+        "G2_*"
+      ],
+      "_todas": []
+    },
+    "max_error_malla_ciclos": 0.0001,
+    "prefalla_ventana_ciclos": [
+      -3.0,
+      -0.5
+    ],
+    "prefalla_variacion_V1_max_pct": 0.5,
+    "evento_cambio_rms_min_pct": 1.0,
+    "ventana_min_ciclos": 1.0,
+    "fases_coincidencia_min_pct": 99.0,
+    "evento_excluir_si_estres_contiene": [
+      "ramp",
+      "rampa"
+    ],
+    "prefalla_guarda_inicio_ciclos": 2.0,
+    "ventanas_criticas": [
+      "falla",
+      "falla_ini"
+    ],
+    "canales_exentos": {
+      "SIN_PARQUE": [
+        "V2p_*",
+        "Iw_*"
+      ]
+    },
+    "fases_no_verificables_permitidos": [
+      "barra sin medida (detras de T WF)"
+    ],
+    "nota": "Canales requeridos = V e I de los 14 relés de la topología del analizador. SIN_PARQUE: el terminal del parque no se exige."
+  },
+  "G4_respuesta_conocida": {
+    "nota": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+    "rf_max_ohm": 0.011,
+    "falla_propia_linea_tol_pct_ZL": 5.0,
+    "infeed_tol_pct_Z": 5.0,
+    "infeed_linea": "8-9",
+    "infeed_rele": "DR2'9",
+    "ventana_F1_ciclos": [
+      2.0,
+      -0.5
+    ],
+    "ventana_F2_ciclos": [
+      3.0,
+      50.0
+    ],
+    "subventanas_diagnostico": [
+      [
+        3,
+        15
+      ],
+      [
+        15,
+        30
+      ],
+      [
+        30,
+        50
+      ]
+    ]
+  },
+  "G5_convergencia": {
+    "nota": "Puerta de uso del plan maestro T14.6 (pre-registrada 15-oct). Ventana [2,5) ciclos (plan §5.3). Geometría y pickup sin dirección/PSB/temporizadores (alcance declarado).",
+    "ventana_ciclos": [
+      2.0,
+      5.0
+    ],
+    "prefalla_tol_pct": 0.1,
+    "dfasor_max_pct": 1.0,
+    "dZ_rms_max_pct": 1.0,
+    "dZ_max_max_pct": 2.0,
+    "banda_frontera_pct_alcance": 2.0,
+    "reles": [
+      "DR2'9",
+      "R9-2'",
+      "R4-9",
+      "R9C-4",
+      "R8-9",
+      "R9-8"
+    ],
+    "carpetas": {
+      "paso_1": "<BASE_PF>/piloto_ninebus",
+      "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+      "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+      "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+      "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+    },
+    "comparaciones_requeridas": [
+      {
+        "id": "A1:paso_1-paso_2",
+        "a": "paso_1",
+        "b": "paso_2",
+        "caso": "v08_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 78.125,
+        "dt_b_us": 39.0625
+      },
+      {
+        "id": "A1:paso_2-paso_4",
+        "a": "paso_2",
+        "b": "paso_4",
+        "caso": "v08_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 39.0625,
+        "dt_b_us": 19.53125
+      },
+      {
+        "id": "A2:paso_1-paso_2",
+        "a": "paso_1",
+        "b": "paso_2",
+        "caso": "v11_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 78.125,
+        "dt_b_us": 39.0625
+      },
+      {
+        "id": "A2:paso_2-paso_4",
+        "a": "paso_2",
+        "b": "paso_4",
+        "caso": "v11_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 39.0625,
+        "dt_b_us": 19.53125
+      },
+      {
+        "id": "A3:paso_1-paso_2",
+        "a": "paso_1",
+        "b": "paso_2",
+        "caso": "v11_loc7_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 78.125,
+        "dt_b_us": 39.0625
+      },
+      {
+        "id": "A3:paso_2-paso_4",
+        "a": "paso_2",
+        "b": "paso_4",
+        "caso": "v11_loc7_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 39.0625,
+        "dt_b_us": 19.53125
+      },
+      {
+        "id": "A4:paso_1-paso_2",
+        "a": "paso_1",
+        "b": "paso_2",
+        "caso": "v08_loc7_bc_k0",
+        "tipo": "bc",
+        "dt_a_us": 78.125,
+        "dt_b_us": 39.0625
+      },
+      {
+        "id": "A4:paso_2-paso_4",
+        "a": "paso_2",
+        "b": "paso_4",
+        "caso": "v08_loc7_bc_k0",
+        "tipo": "bc",
+        "dt_a_us": 39.0625,
+        "dt_b_us": 19.53125
+      },
+      {
+        "id": "A5:paso_1-paso_2",
+        "a": "paso_1",
+        "b": "paso_2",
+        "caso": "v09_loc7_bc_k0",
+        "tipo": "bc",
+        "dt_a_us": 78.125,
+        "dt_b_us": 39.0625
+      },
+      {
+        "id": "A5:paso_2-paso_4",
+        "a": "paso_2",
+        "b": "paso_4",
+        "caso": "v09_loc7_bc_k0",
+        "tipo": "bc",
+        "dt_a_us": 39.0625,
+        "dt_b_us": 19.53125
+      },
+      {
+        "id": "A1:paso_4-paso_8",
+        "a": "paso_4",
+        "b": "paso_8",
+        "caso": "v08_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 19.53125,
+        "dt_b_us": 9.765625
+      },
+      {
+        "id": "A1:paso_8-paso_16",
+        "a": "paso_8",
+        "b": "paso_16",
+        "caso": "v08_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 9.765625,
+        "dt_b_us": 4.8828125
+      },
+      {
+        "id": "A2:paso_4-paso_8",
+        "a": "paso_4",
+        "b": "paso_8",
+        "caso": "v11_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 19.53125,
+        "dt_b_us": 9.765625
+      },
+      {
+        "id": "A2:paso_8-paso_16",
+        "a": "paso_8",
+        "b": "paso_16",
+        "caso": "v11_loc5_abcg_k0",
+        "tipo": "abcg",
+        "dt_a_us": 9.765625,
+        "dt_b_us": 4.8828125
+      }
+    ],
+    "centinelas": {
+      "carpeta": "certificacion/convergencia_campana",
+      "pasos": [
+        "paso_1",
+        "paso_2"
+      ],
+      "nota": "Simular a paso de producción y /2 con el formato de la campaña; cada carpeta debe incluir integracion.json con dtemt_usado.",
+      "casos": [
+        {
+          "id": "F2_L89_10_bc_R0p01__DFIG_v11",
+          "tipo": "bc"
+        },
+        {
+          "id": "F2_L89_50_bc_R0p01__DFIG_v11",
+          "tipo": "bc"
+        },
+        {
+          "id": "F2_L89_90_bc_R0p01__DFIG_v11",
+          "tipo": "bc"
+        },
+        {
+          "id": "F2_L89_10_bc_R0p01__SYNC_EQ_v11",
+          "tipo": "bc"
+        },
+        {
+          "id": "F2_L89_50_bc_R0p01__SYNC_EQ_v11",
+          "tipo": "bc"
+        },
+        {
+          "id": "F2_L89_90_bc_R0p01__SYNC_EQ_v11",
+          "tipo": "bc"
+        }
+      ]
+    },
+    "piso_fasor_rel_prefalla": 0.05,
+    "cobertura_min_frac": 0.95,
+    "columna_tiempo_nativo": "t_nativo_s"
+  },
+  "G6_pares": {
+    "P_tol_pct": 1.0,
+    "P_tol_MW": 1.0,
+    "Q_tol_pct_S": 2.0,
+    "Q_tol_Mvar": 2.0,
+    "V1_tol_pct": 0.5
+  },
+  "G7_referencia_bera": {
+    "nota": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+    "cifras_paper": {
+      "pares": 316,
+      "r_pico": 0.989,
+      "r_I1": 0.985,
+      "r_I2": 0.972
+    }
+  },
+  "G8_reproducibilidad": {
+    "casos_por_red": 3,
+    "tol_numerica": 1e-09,
+    "integral": "auditoria_z3_2026-10-14/reprocesado_integral_v1",
+    "fuentes_min": 4,
+    "tests_min": 15,
+    "paquete": {
+      "ninebus/analizar_matriz_z3_ninebus.py": "<BASE_PF>/analizar_matriz_z3_ninebus.py",
+      "ninebus/rx_piloto_ninebus.py": "<BASE_PF>/rx_piloto_ninebus.py"
+    }
+  },
+  "G9_revision_independiente": {
+    "revisor": "",
+    "fecha": "",
+    "alcance": "",
+    "resultado": "",
+    "acta": ""
+  },
+  "cambios_v1_1": [
+    "Motivo: la prueba rápida del 23-oct 02:45 mostró defectos de MÉTODO, no de umbral; ningún umbral numérico cambia. v1.0 se conserva en criterios_certificacion_v1.0.json.",
+    "G3 prefalla: la ventana empieza al menos 2 ciclos después del inicio del registro (los registros de campaña empiezan en -5 ciclos; la ventana -4..-1 caía en el arranque del filtro y la DFT). Ventana -3..-0.5.",
+    "G3 evento: en casos sin falla (carga, tensión, contingencia, maniobra) se mide la desviación máxima de RMS en todo el registro respecto de la prefalla, porque el evento puede ser gradual; en casos con falla se mantiene 2 ciclos tras cada falla.",
+    "G3 ventanas: solo las ventanas de falla (falla, falla_ini) de menos de 1 ciclo fallan la puerta; las demás (post, osc, estres) cortas se informan. Hecho documentado: en F1 la ventana post dura ~0,3 ciclos (registro termina 1,8 ciclos tras el despeje)."
+  ],
+  "cambios_v1_2": [
+    "Motivo: revisión independiente del 23-oct (C01-C09). Se corrigen reglas de aprobación y población; ningún umbral se relaja.",
+    "G1: archivos_min=7009.",
+    "G2: producto exacto id×contexto por red; repeticiones del índice bruto reportadas y contradictorias rechazadas.",
+    "G3: inventario exacto de canales V/I desde la topología del analizador (el patrón v1.1 excluía nombres con guion bajo, p. ej. I45_4_a); NaN en medidas = fallo; cobertura exacta; muestra nunca aprueba.",
+    "G4: población esperada desde el índice; DR2'9 incluido en la aceptación (antes informativo); diagnóstico de residuo por tramo.",
+    "G5: se reemplazan los umbrales post hoc de v1.0/1.1 por la puerta de uso PRE-REGISTRADA del plan maestro T14.6 (15-oct): ΔV/ΔI fasorial <=1 %, ΔZ RMS <=1 % y máx <=2 % del alcance, clasificación fuera de banda 2 %, pickup <= 1 muestra + paso del solver; prefalla comparable obligatoria (P, Q, speed); matriz de comparaciones requeridas y centinelas exigidos.",
+    "G6: pares esperados desde el índice, one-to-one, ausentes = fallo.",
+    "G8: mínimos de fuentes y pruebas; re-proceso siempre nuevo y con mismo código que el manifiesto; paquete en ambos sentidos.",
+    "G9: exige acta en archivo.",
+    "Emisor: estado global NO_CERTIFICADO / INCOMPLETO / NO_CONFORME / CONFORME_PARA_ALCANCE; alcance declarado."
+  ],
+  "cambios_v1_3": [
+    "Motivo: segunda revisión independiente (V12-01..06) y corrida de muestra del 23-oct 03:34. Ningún umbral se relaja.",
+    "G8: comparador de filas con máscaras explícitas de ausentes (NaN-NaN igual; solo uno ausente distinto); detección de pruebas OK sin depender del color de la consola (Python 3.14).",
+    "G5: cobertura exigida por comparación×relé×lazo×canal (>=95 % de las muestras de la ventana); piso de fasor relativo a la PREFALLA del canal y exclusiones registradas; paso de integración verificado con integracion.json (el nombre de carpeta no basta); pickup en el instante disponible (última muestra de calificación).",
+    "G4: solo cuentan métricas finitas; duplicados y evaluaciones no esperadas fallan; subventanas diagnósticas 3-15, 15-30, 30-50 ciclos (no cambian el criterio).",
+    "G3: filas duplicadas fallan y no inflan aprobados.",
+    "Emisor: solo G7 puede cerrar como INFORMATIVA; el resto exige APROBADA; estados desconocidos -> NO_CERTIFICADO.",
+    "Muestra: se cierra sobre los pares DFIG/SYNC_EQ.",
+    "G5: un canal V/I cuyo fasor queda bajo el piso (5 % de su prefalla) se excluye de ΔV/ΔI y se registra (plan §5.4); no oculta las métricas de Z, clasificación ni pickup. Una comparación es incompleta si alguna combinación relé×lazo no tiene >=95 % de muestras de Z. El piso se fijó en esta versión; no se eligió para aprobar."
+  ],
+  "cambios_v1_4": [
+    "Motivo: tercera revisión (G5). Ningún umbral cambia.",
+    "G5: la cobertura se decide por CONJUNTO relé×lazo esperado; filas duplicadas o no esperadas invalidan la comparación (antes un conteo de filas permitía que una fila repetida tapara una faltante).",
+    "G5: una métrica no finita (incluido ΔV/ΔI sin ningún canal sobre el piso) deja la combinación incompleta; ya no se sustituye por cero.",
+    "G5: sin tiempos nativos completos (columna t_nativo_s en ambas corridas) una comparación que cumple queda 'malla_exportada' y la puerta no pasa de PARCIAL."
+  ]
+}

@@ -1,151 +1,101 @@
-# Protección de distancia con parque DFIG — IEEE 9 barras EMT calibrado contra Ber23
+# Reproducible EMT studies of distance protection with DFIG wind farms and power swings
 
-Scripts del trabajo de tesis de magíster *"Distance protection strategy for power transmission lines based on data
-analytics"* (Sergio): un sistema IEEE 9 barras con un parque eólico DFIG en PowerFactory 2021 SP2 (EMT, 50 Hz),
-calibrado contra el dataset público de Bera et al. (Ber23), y una matriz de casos para evaluar las zonas 1, 2 y 3 y el
-bloqueo por oscilación de potencia (PSB) con relés de distancia convencionales.
+Code that accompanies the conference paper *"A Methodology for Reproducible EMT Studies of Distance Protection with
+DFIG Wind Farms and Power Swings"* (S. A. Uribe Gómez, C. A. Orozco Henao, J. M. Rey López, Universidad Industrial de
+Santander). It implements the eight-stage methodology of the paper on an adapted IEEE nine-bus system with a
+100 × 2 MW DFIG wind farm in DIgSILENT PowerFactory 2021 SP2 (EMT, 50 Hz), fitted against the public dataset of
+Bera *et al.* [1], [2].
 
-> Este repositorio contiene **solo código**. No incluye el proyecto de PowerFactory, el dataset de Bera ni los
-> resultados (CSV, CSV.gz, PNG, NPY): ver [Datos](#datos-que-no-están-en-el-repositorio).
+The repository contains **code and documentation only**. The PowerFactory project, the reference dataset and the
+generated records (4711 base cases, 2295 network-variant cases, 148 119 labelled relay windows) are not stored here;
+see [Data](#data).
 
----
-
-## Modelo
-
-| Elemento | Valor |
-|---|---|
-| Red | "Nine-bus System" de PowerFactory llevado a 50 Hz y a la numeración de la Fig. 1 de Ber23 (Bus 2', Line 2'-9, capacitor serie en Line 4-9 entre Bus 9 y Bus 9C) |
-| Parque | DFIG 100 × 2 MW (template de PowerFactory, PQ Control), T WF 230/33 kV Dyn11 con uk = uk0 = 3 % |
-| Calibración (1-oct) | T2 uk0 156,1 % ; MOV en el capacitor C (Xc 42,58 Ω, 2,3 pu: 138,5 kV a 10 kA) ; crowbar por deslizamiento (MaxIrotor 2,5 / tbypass 0,07 s con s < 0, es decir 9, 11 y 22 m/s; bloqueado a 8 m/s) |
-| Vientos | 8 / 9 / 11 m/s (22 m/s = 11 m/s en potencia, solo en el piloto). Parque ≈ 54 / 116 / 194 MW ; s = +0,15 / −0,11 / −0,20 |
-| Variantes de la matriz | `DFIG` (8, 9, 11 m/s), `SYNC_EQ` (máquina síncrona equivalente con el mismo P y Q), `SIN_PARQUE` |
-| Relés | 14 relés en los dos extremos de las 7 líneas (DR2'9 = el relé de Ber23 en CTw). Cuadriláteros (lado izquierdo 110°, techo −10° por el punto de ajuste, blinder resistivo paralelo a la línea con R 62,5 / 104 Ω prim. en Z1 / Z2, direccional −10°), Z1 80 %, Z2 120 %, Z3 = línea + 120 % de la adyacente más larga; Z2 0,3 s, Z3 1,0 s; PSB concéntrico de 3 ciclos |
-| Procesamiento | Butterworth 5.º orden 400 Hz, 32 muestras/ciclo, DFT de un ciclo, lazos AG/BG/CG (k0) y AB/BC/CA, direccional con tensión de memoria |
-
-## Estructura
+## Contents
 
 ```
-proteccion_distancia_dfig_ninebus/
-├── README.md
-├── requirements.txt           paquetes del Python normal (análisis)
-├── .gitignore                 excluye datos y salidas
-├── ninebus/                   todos los scripts del Nine-bus (se ejecutan JUNTOS en una misma carpeta)
-├── dataset_bera/              exploración y consolidación del dataset de Ber23
-└── notebook_revision/         cuaderno de revisión de resultados (Jupyter)
+pipeline/            PowerFactory and analysis scripts of stages 2-7 (flat folder, run side by side)
+reference_dataset/   exploration, labelling and consolidation of the reference dataset of Bera et al.
+relay_validation/    instrumented reprocessing of the reference relay and its unit tests (stage 7-8)
+verification/        computational verification of the published records (stage 8): gates G1-G11
+docs/                methodology, data dictionary and known limitations
+provenance/          map between the original (Spanish) files and this English version
+tools/               English index builder for the dataset and translation checker
 ```
 
-`ninebus/` es plano a propósito: varios scripts importan la sección de definiciones de otro que debe estar en la misma
-carpeta (`analizar_matriz_z3_ninebus.py`, `rx_mov_ninebus.py`, `rx_reinyeccion_ninebus.py`, `analizar_ctrl_dfig.py` y
-`comparar_crowbar8.py` toman zonas, filtro y lazos de `rx_piloto_ninebus.py`) y todos escriben sus resultados en
-subcarpetas junto al script. En el PC de trabajo esa carpeta es
-`D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9\`.
+## Methodology stages and code
 
-## Intérpretes
-
-| Marca en el encabezado | Cómo se corre | Notas |
+| Stage (paper, Fig. 1) | Check | Code |
 |---|---|---|
-| `py -3.9` | `py -3.9 script.py` con **PowerFactory CERRADO** | usa el módulo `powerfactory` de la instalación (Python 3.9 de DIgSILENT); no se instala con pip |
-| `python normal` | `python script.py` | numpy, pandas, matplotlib, scipy (`pip install -r requirements.txt`) |
+| 1 Study specification | question coverage | [`docs/methodology.md`](docs/methodology.md); families F1-F9 in `pipeline/generate_event_matrix.py` |
+| 2 Model, sources, operating points | data, flat start | `pipeline/inventory_ninebus_emt.py`, `adapt_ninebus_50hz.py`, `set_line_lengths_z0.py`, `validate_wind_farm.py`, `validate_emt_setup.py`, `fit_farm_power.py`, `grid_scenario.py`, `compare_faults_with_reference.py`, `fit_crowbar_rule.py`, `apply_fitted_parameters.py`; reference data in `reference_dataset/` |
+| 3 Scenario design | coverage, ranges | `pipeline/generate_event_matrix.py` (base campaign), `generate_network_variants.py` (weak grid, displaced G1), `generate_reference_pilot.py` (316 reference cases) |
+| 4 Execution, state control | event applied | generators above: prescribed initial state, event read-back, restoration, resumable runs |
+| 5 Signal acquisition | export vs. direct read | generators above: fast ComRes export checked against `GetValue` |
+| 6 Reference labelling | phases, zone | case indices written by the generators; phases and geometric zone in `pipeline/analyze_event_matrix.py` |
+| 7 Reference relay | loop, terminal | `pipeline/reference_relay.py` (filter, DFT, loops, quadrilateral zones), `pipeline/analyze_event_matrix.py` (14 relays, timers, PSB), `relay_validation/` |
+| 8 Consistency, reproducibility | recomputation | `pipeline/compare_pilot_with_reference.py` (agreement with the reference dataset), `verification/` (gates G1-G11), `relay_validation/` (reprocessing and tests) |
 
-Convenciones de los scripts que escriben en PowerFactory: `DRY_RUN = True` solo lee y muestra el plan; con `False` guardan
-antes un respaldo `respaldo_*.json` y `RESTAURAR = True` lo repone. **Ojo**: `ajustar_ninebus_50hz_bera.py`,
-`ajustar_ninebus_z0_longitudes.py`, `aplicar_calibracion_ninebus.py`, `probar_mov_ninebus.py` y
-`probar_crowbar8_ninebus.py` están versionados con `DRY_RUN = False` (como se corrieron la última vez). Los tres primeros
-ya se aplicaron al proyecto: pon `DRY_RUN = True` antes de volver a correrlos.
+The order in which the scripts were run, with their inputs and outputs, is given in
+[`docs/methodology.md`](docs/methodology.md).
 
-## Pipeline (orden de ejecución)
+## Requirements
 
-### 1. Dataset de Ber23 — `dataset_bera/` (python normal)
-
-| Script | Qué hace |
-|---|---|
-| `explorar_windfarm_dataset.py` | primer recorrido del dataset (carpetas, formato, 1766 muestras a 7680 Hz) |
-| `Explorar_Dataset_WindFarm_Bera_v5.ipynb` | exploración visual por carpeta y tipo de evento |
-| `Indice_Maestro_Etapa1.ipynb` | índice maestro de archivos y etiquetas |
-| `Consolidar_Dataset_Bera_v2.ipynb` | genera `bera_consolidado\` (etiquetas.csv + senales_*.npy) |
-| `Analisis_Dataset_Bera.ipynb` | análisis del dataset consolidado |
-| `LEEME_bera_consolidado.md` | formato del dataset consolidado |
-
-### 2. Montaje y validación del Nine-bus — `ninebus/` (py -3.9)
-
-| Orden | Script | Qué hace |
+| Header mark | How to run | Notes |
 |---|---|---|
-| 2.1 | `inventario_9barras_emt.py` | solo lectura: busca proyectos, ejemplos de 9 barras y templates DFIG |
-| 2.2 | `ajustar_ninebus_50hz_bera.py` | pasa el "Nine-bus System" a 50 Hz y a la numeración de Ber23 |
-| 2.3 | `ajustar_ninebus_z0_longitudes.py` | longitudes y secuencia cero de las líneas (criterio de Ber23) |
-| 2.4 | `validar_parque_ninebus.py` | valida el parque DFIG y el capacitor serie montados a mano |
-| 2.5 | `validar_ninebus_emt.py` | portones de simulación EMT (objetos temporales, se borran al final) |
-| 2.6 | `calibrar_potencia_bera.py` *(python normal)* | potencia por máquina del DFIG para igualar la corriente de prefalla de Bera |
-| 2.7 | `escenario_red_ninebus.py` | escenario de red débil / fuerte de Ber23 y SCR en Bus 9 y Bus 2' |
+| `py -3.9` | `py -3.9 script.py` with the **PowerFactory interface closed** | uses the `powerfactory` module of the PowerFactory 2021 SP2 installation (DIgSILENT Python 3.9); it cannot be installed with pip |
+| plain Python | `python script.py` (Python ≥ 3.10) | `pip install -r requirements.txt` |
 
-### 3. Calibración contra Ber23 — `ninebus/`
+`pipeline/` is flat on purpose: several scripts load the definitions section of another script from the same folder
+(`analyze_event_matrix.py` takes the filter, loops and zones of `reference_relay.py`; the verification and the
+reprocessing load `analyze_event_matrix.py`; the validation runs load `generate_event_matrix.py`). In the original
+setup these files live in the PowerFactory Python folder
+(`D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9\`) and write their outputs in subfolders next to
+them. Paths that must be adapted on another computer: `PF_DIR` (PowerFactory installation), `PROYECTO`
+("Nine-bus System"), the reference-dataset folder (`D:\Dataset\...`) and `--base` of the reprocessing.
 
-| Orden | Script | Intérprete | Qué hace |
-|---|---|---|---|
-| 3.1 | `fallas_bera_ninebus.py` (v9) | py -3.9 | fallas equivalentes a casos del dataset y comparación por ciclo (I1, I2, I0) |
-| 3.2 | `probar_crowbar_unico_ninebus.py` | py -3.9 | una sola lógica de crowbar para todos los vientos |
-| 3.3 | `aplicar_calibracion_ninebus.py` | py -3.9 | deja permanente la calibración (tipos de T WF y T2) |
-| 3.4 | `sondear_fuentes_emt.py`, `sondear_dfig_bloques.py` | py -3.9 | solo lectura: fuentes controladas en EMT y bloques DSL del DFIG |
-| 3.5 | `probar_loc7_ninebus.py` | py -3.9 | palancas para loc 7 (posición, corriente del parque) |
-| 3.6 | `reinyectar_bera_ninebus.py` → `rx_reinyeccion_ninebus.py` | py -3.9 → python | **diagnóstico**: corriente de Bera reinyectada en CTw y su R-X |
-| 3.7 | `probar_ctrl_dfig_ninebus.py` → `analizar_ctrl_dfig.py` | py -3.9 → python | variantes del control del DFIG vs zonas con la corriente de Bera |
-| 3.8 | `probar_mov_ninebus.py` → `rx_mov_ninebus.py` | py -3.9 → python | sensibilidad del nivel de protección del MOV (se mantiene 2,3 pu) |
-| 3.9 | `probar_crowbar8_ninebus.py` → `comparar_crowbar8.py` | py -3.9 → python | crowbar a 8 m/s; componente (1 − s) f0 por ESPRIT contra Bera |
+Scripts that write to the PowerFactory project follow one convention: `DRY_RUN = True` only reads and shows the plan;
+with `DRY_RUN = False` they first save a backup JSON and `RESTAURAR = True` restores it.
 
-### 4. Piloto calibrado — `ninebus/`
+## Data
 
-| Orden | Script | Intérprete | Qué hace |
-|---|---|---|---|
-| 4.1 | `generar_piloto_ninebus.py` | py -3.9 | 8 ubicaciones × 10 tipos × 5 puntos de onda por viento → `piloto_ninebus\` |
-| 4.2 | `comparar_matriz_bera.py` | python | errores I1 / I2 / I0 / pico contra Bera → `comparacion_bera\` |
-| 4.3 | `rx_piloto_ninebus.py` | python | trayectorias R-X y zonas de DR2'9, R4-9, R8-9 → `rx_piloto\` |
-| 4.4 | `generar_comparativas_visuales.py` | python | figuras comparativas modelo vs Bera (trayectorias y corrientes) |
+Not in this repository (location of the public release to be defined):
 
-### 5. Matriz Z3 / oscilaciones — `ninebus/`
-
-| Orden | Script | Intérprete | Qué hace |
-|---|---|---|---|
-| 5.1 | `generar_matriz_z3_ninebus.py` | py -3.9 | ≈ 4700 casos: F1 fallas, F2 Z3 sostenida, F3 oscilación, F4 falla en oscilación, F5-F9 carga, tensión, falla en estrés, contingencia, maniobra; DFIG / SYNC_EQ / SIN_PARQUE → `matriz_z3_ninebus\` |
-| 5.2 | `analizar_matriz_z3_ninebus.py` | python | 14 relés, temporizadores y PSB; fases, seguridad, fallas, Z3 de respaldo, PSB, impredecibilidad y estabilidad → `rx_matriz_z3\` (`python analizar_matriz_z3_ninebus.py todo` rehace todo) |
-
-### 6. Revisión — `notebook_revision/` (python normal + Jupyter)
-
-`Revision_NineBus_vs_Ber23.ipynb`: escenarios de viento; mapas de calor de errores contra Ber23; corrientes en CTw
-modelo vs Bera (ondas, |I1|, |I2|, I2/I1); R-X del piloto y de la matriz (DFIG vs SYNC_EQ vs SIN_PARQUE); efecto infeed
-(K medido vs K aparente); efecto I1/I2; mapas de zonas, Z3 de respaldo, seguridad y estabilidad; impredecibilidad;
-oscilaciones y PSB; crowbar a 8 m/s y MOV; comparación cuadrilateral vs mho (mismos alcances); comparación porcentual DFIG vs SYNC_EQ vs SIN_PARQUE (tamaño del efecto pareado); EMD y WST; caracterización del infeed (K complejo, punto de operación, alcance vs carga), Z3 con impedancia compensada y cuantificación temporal del infeed en un caso (corrientes, tensiones, K(t), X aparente vs techo de Z3, temporizador). Abre con una sección **Métodos de cálculo** (fasores, lazos, direccional, geometría de las zonas, zona geométrica, factor de infeed, métricas, EMD/WST). Lee las salidas de los pasos 4 y 5. Ajusta `BASE` y `RAIZ_DATASET` en la
-celda de configuración o con las variables de entorno `NB9_BASE` y `NB9_DATASET`. La primera ejecución crea
-`revision_cache\` (rasgos por caso, varios minutos). `construir_notebook_revision.py` regenera el cuaderno.
-
-## Documentación
-
-`docs/matriz_fallas_ninebus.html`: la matriz de fallas (familias, ubicaciones, cómo se arman las fallas en PowerFactory), el modelo calibrado, los relés y zonas, la validación con Ber23, los hallazgos, el infeed y los pendientes. Se abre en el navegador.
-
-## Datos que no están en el repositorio
-
-| Qué | Dónde está en el PC de trabajo |
+| Item | Original location |
 |---|---|
-| Dataset de Bera et al., *Transients in transmission lines connected with DFIG based wind farms*, IEEE DataPort, doi [10.21227/a8wa-zw47](https://doi.org/10.21227/a8wa-zw47) | `D:\Dataset\wind farm data\wind farm data\` |
-| Dataset consolidado | `D:\Dataset\bera_consolidado\` |
-| Proyecto de PowerFactory "Nine-bus System" calibrado | base de datos de PowerFactory |
-| Resultados (`piloto_ninebus\`, `matriz_z3_ninebus\`, `rx_*\`, `comparacion_bera\`, `crowbar8_ninebus\`, `mov_ninebus\`, ...) | junto a los scripts en `Python\3.9\` |
+| Reference dataset of Bera *et al.* [2] | IEEE DataPort, doi [10.21227/a8wa-zw47](https://doi.org/10.21227/a8wa-zw47) |
+| Consolidated reference dataset (`etiquetas.csv`, `senales_*.npy`) | output of `reference_dataset/consolidate_reference_dataset.ipynb` |
+| Fitted PowerFactory project "Nine-bus System" | PowerFactory database |
+| Records: `matriz_z3_ninebus/`, `matriz_z3_ninebus_red/`, `piloto_ninebus/` and analysis outputs `rx_*` | next to the scripts |
 
-Rutas fijas en el código que hay que cambiar en otro equipo: `PF_DIR` (instalación de PowerFactory), `PROYECTO`
-("Nine-bus System"), `RAIZ_DATASET` / `ETIQUETAS` (`D:\Dataset\...`).
+**Language of the data.** File names, folder names, index columns and categorical values of the records are in
+Spanish (for example `indice_matriz.csv`, `familia = F1_FALLA`, `variante = SIN_PARQUE`), because the code reads them
+by those names. [`docs/data_dictionary.md`](docs/data_dictionary.md) gives the English meaning of every column and
+value, and `tools/build_english_index.py` writes English copies of the indices (column names and values) with
+SHA-256 checksums, without modifying the originals.
 
-## Limitaciones conocidas del modelo
+## Limitations
 
-* |I1| del parque en falla 20-40 % menor que en Bera en fallas directas (control del convertidor no publicado en Ber23).
-* Loc 7 (Line 4-9, junto al capacitor serie): el MOV supuesto (Bera no lo publica) amortigua la oscilación subsíncrona.
-* A 8 m/s Bera muestra una componente persistente a (1 − s) f0 (crowbar sostenido por su convertidor) que el template no
-  reproduce: en el modelo decae en menos de un ciclo con cualquier variante del crowbar.
+The scope of the records and of the reference relay is stated in
+[`docs/known_limitations.md`](docs/known_limitations.md): the crowbar rule is a fitted assumption, the fault inception
+instant is fixed per operating point, the reference relay selects fault loops from the event label, and the
+directional element uses a pre-fault memory voltage.
 
-## Fuera de este repositorio
+## Translation
 
-Los scripts del sistema IEEE 39 barras (`dataset_39bus_*.py`, `rele_clasico.py`, `extraer_lazos*.py`, notebooks
-`Validacion_Senales_39Bus*` y relacionados) son de la etapa anterior y no forman parte de este pipeline.
+The code was written and run in Spanish and translated for this release: comments, docstrings, messages and file
+names only. The syntax trees of the original and English files are identical once string constants are blanked;
+`tools/check_translation.py` verifies this against the original files, which are kept in the branch
+`archive/es-2026-10`. Two deliberate code changes, both needed to run the verification with the English file names,
+are recorded in [`provenance/README.md`](provenance/README.md).
 
-## Referencia
+## License
 
-P. K. Bera et al., "Transients in transmission lines connected with DFIG based wind farms", dataset, IEEE DataPort,
-doi 10.21227/a8wa-zw47; artículo asociado: Bera et al., IEEE Trans. Power Delivery 39(1), 2024 (Ber23 en los scripts).
+To be defined.
+
+## References
+
+[1] P. K. Bera, V. Kumar, S. R. Pani, and O. P. Malik, "Autoregressive coefficients based intelligent protection of
+transmission lines connected to Type-3 wind farms," *IEEE Trans. Power Del.*, vol. 39, no. 1, pp. 71-82, Feb. 2024.
+
+[2] P. K. Bera *et al.*, "Transients in transmission lines connected with DFIG based wind farms," IEEE DataPort, 2023,
+doi: 10.21227/a8wa-zw47.

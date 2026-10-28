@@ -1,0 +1,153 @@
+{
+  "version": "1.1",
+  "fecha_congelado": "2026-10-23",
+  "nota": "Criterios fijados ANTES de ejecutar las puertas sobre la campaña completa. Excepción declarada: los umbrales de G5 se escribieron después de ver una comparación preliminar paso/2 frente a paso/4 en 5 casos ancla (g5_preliminar.csv); la comparación con el paso de PRODUCCIÓN no se había visto. Cambiar un criterio exige nueva versión de este archivo, con fecha y motivo, y conservar la anterior.",
+  "G1_integridad": {
+    "manifiesto": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+    "faltantes_max": 0,
+    "distintos_max": 0
+  },
+  "G2_cobertura": {
+    "familias_esperadas": {
+      "BASE": {
+        "F1_FALLA": 2730,
+        "F2_Z3_SOSTENIDA": 672,
+        "F3_OSCILACION": 336,
+        "F4_FALLA_EN_OSC": 672,
+        "F5_CARGA": 42,
+        "F6_TENSION": 28,
+        "F7_FALLA_EN_ESTRES": 112,
+        "F8_CONTINGENCIA": 35,
+        "F9_MANIOBRA": 84
+      },
+      "RED_DEBIL": {
+        "F2_Z3_SOSTENIDA": 480,
+        "F3_OSCILACION": 240,
+        "F4_FALLA_EN_OSC": 480,
+        "F5_CARGA": 30,
+        "F6_TENSION": 20,
+        "F8_CONTINGENCIA": 25
+      },
+      "DESPLAZA": {
+        "F2_Z3_SOSTENIDA": 384,
+        "F3_OSCILACION": 192,
+        "F4_FALLA_EN_OSC": 384,
+        "F5_CARGA": 24,
+        "F6_TENSION": 16,
+        "F8_CONTINGENCIA": 20
+      }
+    },
+    "definiciones_BASE": 673,
+    "contextos_BASE": 7,
+    "campos_pareados": [
+      "familia",
+      "falla_tipo",
+      "falla_linea_barra",
+      "falla_pct",
+      "falla_pct_desde",
+      "falla_rf_ohm",
+      "falla_dur_s",
+      "n_ciclo",
+      "fac_p",
+      "fac_q",
+      "contingencia",
+      "estres"
+    ],
+    "errores_emt_max": 0
+  },
+  "G3_sanidad": {
+    "patron_VI": "^(V|I)[A-Za-z0-9]+_[abc]$",
+    "no_finitos_permitidos": {
+      "RED_DEBIL": [
+        "G2_*"
+      ],
+      "_todas": []
+    },
+    "max_error_malla_ciclos": 0.0001,
+    "prefalla_ventana_ciclos": [
+      -3.0,
+      -0.5
+    ],
+    "prefalla_variacion_V1_max_pct": 0.5,
+    "evento_cambio_rms_min_pct": 1.0,
+    "ventana_min_ciclos": 1.0,
+    "fases_coincidencia_min_pct": 99.0,
+    "evento_excluir_si_estres_contiene": [
+      "ramp",
+      "rampa"
+    ],
+    "nota_evento": "Las rampas lentas de carga no producen un cambio en 2 ciclos; se excluyen de esa comprobación (se listan aparte).",
+    "prefalla_guarda_inicio_ciclos": 2.0,
+    "ventanas_criticas": [
+      "falla",
+      "falla_ini"
+    ]
+  },
+  "G4_respuesta_conocida": {
+    "nota": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+    "rf_max_ohm": 0.011,
+    "falla_propia_linea_tol_pct_ZL": 5.0,
+    "infeed_tol_pct_Z": 5.0,
+    "infeed_linea": "8-9",
+    "infeed_rele": "DR2'9",
+    "ventana_F1_ciclos": [
+      2.0,
+      -0.5
+    ],
+    "ventana_F2_ciclos": [
+      3.0,
+      50.0
+    ]
+  },
+  "G5_convergencia": {
+    "nota": "Diferencia de impedancia de lazo entre pasos de integración, pasada por la cadena del relé (Butterworth 400 Hz, 32 muestras/ciclo, DFT). Denominador: max(|Z_ref|, |Z_L|).",
+    "ventana_ciclos": [
+      2.0,
+      5.5
+    ],
+    "mediana_max_pct": 2.0,
+    "p95_max_pct": 10.0,
+    "misma_zona_requerida": true,
+    "prefalla_tol_pct": 0.1,
+    "carpetas_ancla": {
+      "paso_1_produccion": "<BASE_PF>/piloto_ninebus",
+      "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+      "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+      "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+      "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+    },
+    "carpeta_campana": "certificacion/convergencia_campana"
+  },
+  "G6_pares": {
+    "P_tol_pct": 1.0,
+    "P_tol_MW": 1.0,
+    "Q_tol_pct_S": 2.0,
+    "Q_tol_Mvar": 2.0,
+    "V1_tol_pct": 0.5
+  },
+  "G7_referencia_bera": {
+    "nota": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+    "cifras_paper": {
+      "pares": 316,
+      "r_pico": 0.989,
+      "r_I1": 0.985,
+      "r_I2": 0.972
+    }
+  },
+  "G8_reproducibilidad": {
+    "casos_por_red": 3,
+    "tol_numerica": 1e-09
+  },
+  "G9_revision_independiente": {
+    "revisor": "",
+    "fecha": "",
+    "alcance": "",
+    "resultado": ""
+  },
+  "cambios_v1_1": [
+    "Motivo: la prueba rápida del 23-oct 02:45 mostró defectos de MÉTODO, no de umbral; ningún umbral numérico cambia. v1.0 se conserva en criterios_certificacion_v1.0.json.",
+    "G3 prefalla: la ventana empieza al menos 2 ciclos después del inicio del registro (los registros de campaña empiezan en -5 ciclos; la ventana -4..-1 caía en el arranque del filtro y la DFT). Ventana -3..-0.5.",
+    "G3 evento: en casos sin falla (carga, tensión, contingencia, maniobra) se mide la desviación máxima de RMS en todo el registro respecto de la prefalla, porque el evento puede ser gradual; en casos con falla se mantiene 2 ciclos tras cada falla.",
+    "G3 ventanas: solo las ventanas de falla (falla, falla_ini) de menos de 1 ciclo fallan la puerta; las demás (post, osc, estres) cortas se informan. Hecho documentado: en F1 la ventana post dura ~0,3 ciclos (registro termina 1,8 ciclos tras el despeje)."
+  ]
+}

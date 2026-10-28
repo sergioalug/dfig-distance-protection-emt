@@ -1,0 +1,1880 @@
+"""Computational verification of the EMT Nine-bus + DFIG dataset (v1.4).
+
+SCOPE (declared): computational verification of the published files and of their processing
+(objective 1 of the master plan; parts of T00, T02-T04, T14.6/T23 usage gate, T70). It does NOT validate the
+physical model (T10-T16, T30-T44) or the protection performance (T50-T62). The report says so.
+
+Read only: it does not run PowerFactory or modify signals, indices or results. It writes into a new,
+exclusive output folder. The measurement chain (filter, DFT, loops, zones) is loaded from the ACTIVE code.
+
+Each gate returns dict(puerta, titulo, estado, criterio, resultado, poblacion, evidencia, notas)
+(gate, title, state, criterion, result, population, evidence, notes).
+Gate states (kept in Spanish, they are data values): APROBADA (passed) | FALLIDA (failed) | PARCIAL (partial) |
+PENDIENTE (pending) | INFORMATIVA (informative) | MUESTRA (sample run) | ERROR.
+The pass/fail decisions are pure functions decidir_*() covered by test_checks.py.
+"""
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import validation_utils as VU  # noqa: E402  (pure functions shared with generate_validation_runs.py)
+
+VERSION = "1.10"
+F0 = 50.0
+A = np.exp(2j * np.pi / 3)
+REDES_REL = {"BASE": "matriz_z3_ninebus",
+             "RED_DEBIL": "matriz_z3_ninebus_red/RED_DEBIL",
+             "DESPLAZA": "matriz_z3_ninebus_red/DESPLAZA"}
+PUERTAS_OBLIGATORIAS = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11"]
+CIERRE_PERMITIDO = {"G7": ("INFORMATIVA",)}          # the rest can only close with APROBADA
+ESTADOS_VALIDOS = {"APROBADA", "FALLIDA", "PARCIAL", "PENDIENTE", "INFORMATIVA", "MUESTRA", "ERROR"}
+ALCANCE = ("Computational verification of the published dataset and of its processing: integrity, coverage, "
+           "signal sanity, analytical response of the measurement chain, convergence of the relay measurement "
+           "in anchor/sentinel cases, equivalence of pairs and reproducibility. It does NOT validate the physical model of the "
+           "grid/DFIG/crowbar (master plan T10-T16, T30-T44), nor the replication of Bera, nor the "
+           "protection performance against a defined obligation (T50-T62).")
+MAPA_PLAN = {"G1": "T00, T70", "G2": "T00, T52 (counts)", "G3": "T02 (partial), T03 (partial), T04 (pre-fault)",
+             "G4": "T23/T24 (partial: analytical response)", "G5": "T14.6 usage gate + T23 (anchors/sentinels)",
+             "G6": "T04 (pre-fault operation), T42 (partial)", "G7": "T33/T34 (informative)",
+             "G8": "T00, T20-T22 (partial), T70", "G9": "T70 (review)",
+             "G10": "T02 (event and location), review 24-Oct A/B/C (measurement point, direction, T WF)",
+             "G11": "T02 (re-simulated events), T20-T22 (simulation reproduction), review 24-Oct (loops)"}
+
+
+# ============================================================================= utilities
+def json_seguro(o):
+    """Recursively converts to JSON types (tuple keys -> 'a|b', numpy -> python, NaN -> None)."""
+    if isinstance(o, dict):
+        return {("|".join(map(str, k)) if isinstance(k, tuple) else str(k)): json_seguro(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple, set)):
+        return [json_seguro(v) for v in o]
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating, float)):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    if isinstance(o, (pd.Timestamp, Path)):
+        return str(o)
+    if isinstance(o, pd.DataFrame):
+        return json_seguro(aplanar(o).to_dict("records"))
+    return o
+
+
+def aplanar(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = ["_".join(str(x) for x in c if str(x)) for c in df.columns]
+    return df
+
+
+def sha256(p: Path, bloque=4 * 1024 * 1024) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(bloque), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+_FALSO_VERDADERO = {"true": 1.0, "false": 0.0}
+
+
+def _a_numero(s: pd.Series) -> pd.Series:
+    """Numeric where possible (booleans -> 1/0); missing values stay NaN."""
+    t = s.map(lambda v: _FALSO_VERDADERO.get(str(v).strip().lower(), v) if pd.notna(v) else np.nan)
+    return pd.to_numeric(t, errors="coerce")
+
+
+def diferencias_columna(a: pd.Series, b: pd.Series, tol: float) -> pd.Series:
+    """True where a and b differ. Both missing = equal; only one missing = different;
+    both present: numeric with tolerance if both are numeric, otherwise exact text."""
+    a = a.reset_index(drop=True)
+    b = b.reset_index(drop=True)
+    na = a.isna() | a.astype(object).map(lambda v: isinstance(v, str) and v.strip() == "")
+    nb = b.isna() | b.astype(object).map(lambda v: isinstance(v, str) and v.strip() == "")
+    uno = na != nb
+    ambos = ~na & ~nb
+    an, bn = _a_numero(a), _a_numero(b)
+    num = ambos & an.notna() & bn.notna()
+    txt = ambos & ~num
+    d_num = num & (np.abs(an - bn) > tol)
+    d_txt = txt & (a.astype(str).str.strip() != b.astype(str).str.strip())
+    return uno | d_num | d_txt
+
+
+def leer_csv(p) -> pd.DataFrame:
+    try:
+        return pd.read_csv(p)
+    except (pd.errors.EmptyDataError, FileNotFoundError):
+        return pd.DataFrame()
+
+
+def norm_viento(x) -> str:
+    try:
+        v = float(x)
+        return "" if not np.isfinite(v) else ("%g" % v)
+    except Exception:
+        return str(x or "").strip()
+
+
+def _f(x, default=np.nan):
+    try:
+        if x is None or (isinstance(x, str) and not x.strip()):
+            return default
+        return float(x)
+    except Exception:
+        return default
+
+
+def poblacion(esperados=None, evaluados=None, aprobados=None, fallidos=None, no_disponibles=None, excluidos=None):
+    return dict(esperados=esperados, evaluados=evaluados, aprobados=aprobados, fallidos=fallidos,
+                no_disponibles=no_disponibles, excluidos=excluidos)
+
+
+def resultado(puerta, titulo, estado, criterio, res, evidencia=None, notas="", pob=None):
+    return json_seguro(dict(puerta=puerta, titulo=titulo, estado=estado, criterio=criterio, resultado=res,
+                            poblacion=pob or poblacion(), evidencia=[str(e) for e in (evidencia or [])],
+                            notas=notas, plan_maestro=MAPA_PLAN.get(puerta, "")))
+
+
+# ============================================================================= configuration
+@dataclass
+class Config:
+    base_pf: Path
+    dataset: Path
+    salida_raiz: Path | None = None        # an exclusive subfolder is created per run
+    codigo_rele: Path | None = None
+    repo: Path | None = None
+    n_jobs: int = max(1, (os.cpu_count() or 2) - 1)
+    criterios: Path | None = None
+    redes: dict = field(default_factory=dict)
+    muestra_por_familia: int | None = None
+    salida: Path | None = None
+    huellas_inicio: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        self.base_pf, self.dataset = Path(self.base_pf), Path(self.dataset)
+        self.salida_raiz = Path(self.salida_raiz) if self.salida_raiz else self.dataset / "certificacion"
+        self.codigo_rele = Path(self.codigo_rele) if self.codigo_rele else self.base_pf
+        self.repo = Path(self.repo) if self.repo else self.dataset / "proteccion_distancia_dfig_ninebus"
+        self.criterios = Path(self.criterios) if self.criterios else Path(__file__).with_name("criterios_certificacion.json")
+        if not self.redes:
+            self.redes = {k: self.base_pf / v for k, v in REDES_REL.items()}
+
+    @property
+    def es_muestra(self):
+        return self.muestra_por_familia is not None
+
+
+def preparar_salida(cfg: Config) -> Path:
+    """Creates a NEW and exclusive output folder (never reuses an existing one)."""
+    cfg.salida_raiz.mkdir(parents=True, exist_ok=True)
+    nombre = time.strftime("%Y-%m-%d_%H%M%S") + "_" + secrets.token_hex(3) + ("_MUESTRA" if cfg.es_muestra else "")
+    cfg.salida = cfg.salida_raiz / nombre
+    cfg.salida.mkdir(parents=False, exist_ok=False)
+    cfg.huellas_inicio = huellas_entorno(cfg)
+    return cfg.salida
+
+
+def cargar_criterios(cfg: Config) -> dict:
+    c = json.loads(Path(cfg.criterios).read_text(encoding="utf-8"))
+    c["_sha256"] = sha256(Path(cfg.criterios))
+    return c
+
+
+def huella_codigo(cfg: Config) -> dict:
+    fuentes = [cfg.codigo_rele / "analyze_event_matrix.py", cfg.codigo_rele / "reference_relay.py",
+               Path(__file__), Path(__file__).with_name("validation_utils.py"), Path(cfg.criterios)]
+    return {str(p): sha256(p) for p in fuentes if p.exists()}
+
+
+def huellas_entorno(cfg: Config) -> dict:
+    h = dict(codigo=huella_codigo(cfg))
+    h["indices"] = {red: sha256(c / "indice_matriz.csv") for red, c in cfg.redes.items()
+                    if (c / "indice_matriz.csv").exists()}
+    return h
+
+
+# ============================================================================= relay code (active)
+_NS = {}
+
+
+def cargar_definiciones(codigo_dir: Path) -> dict:
+    codigo_dir = Path(codigo_dir)
+    if str(codigo_dir) in _NS:
+        return _NS[str(codigo_dir)]
+    p = codigo_dir / "analyze_event_matrix.py"
+    marca = "# ----------------------------------------------------------------------------- principal"
+    src = p.read_text(encoding="utf-8")
+    if marca not in src:
+        raise ValueError("Definitions marker not found in %s" % p)
+    ns = {"__file__": str(p), "__name__": "definiciones_certificacion"}
+    argv = sys.argv
+    try:
+        sys.argv = [str(p)]
+        exec(compile(src.split(marca)[0], str(p), "exec"), ns)
+    finally:
+        sys.argv = argv
+    _NS[str(codigo_dir)] = ns
+    return ns
+
+
+def canales_requeridos(ns, variante: str, exentos: dict) -> list:
+    """Exact inventory of the V/I channels each waveform must have (from the analyzer topology)."""
+    pref = sorted({v[0] for v in ns["RELES2"].values()} | {v[1] for v in ns["RELES2"].values()})
+    cols = [f"{p}_{f}" for p in pref for f in "abc"]
+    pats = exentos.get(variante, [])
+    return [c for c in cols if not any(fnmatch.fnmatch(c, q) for q in pats)]
+
+
+def alcances(ns, rele):
+    v, i, ln, ady, *_ = ns["RELES2"][rele]
+    zl = abs(ns["ZL"][ln][0])
+    return {1: 0.8 * zl, 2: 1.2 * zl, 3: zl + 1.2 * abs(ns["ZL"][ady][0])}
+
+
+# ============================================================================= indices
+def leer_indice_bruto(carpeta: Path) -> pd.DataFrame:
+    return pd.read_csv(Path(carpeta) / "indice_matriz.csv", dtype=str, keep_default_na=False)
+
+
+def politica_indice(bruto: pd.DataFrame) -> pd.DataFrame:
+    """Declared policy (append-only log): exclude profile PRUEBA and keep the LAST row per file."""
+    idx = bruto[bruto["perfil"] != "PRUEBA"].drop_duplicates("archivo", keep="last").reset_index(drop=True)
+    idx["viento_n"] = idx["viento_ms"].map(norm_viento)
+    return idx
+
+
+def indices(cfg: Config) -> dict:
+    return {red: politica_indice(leer_indice_bruto(c)) for red, c in cfg.redes.items()}
+
+
+# ============================================================================= G1 integrity
+def g1_integridad(cfg: Config, crit: dict, max_workers: int = 4):
+    c = crit["G1_integridad"]
+    man = cfg.dataset / c["manifiesto"]
+    H = pd.read_csv(man)
+
+    def uno(r):
+        p = Path(r.archivo)
+        if not p.is_absolute():
+            p = cfg.redes[r.red] / p
+        rel = r.archivo
+        if not p.is_file():
+            return dict(red=r.red, archivo=rel, ruta=str(p), existe=False, coincide=False, bytes=0, sha256_actual="")
+        h = sha256(p)
+        return dict(red=r.red, archivo=rel, ruta=str(p), existe=True, coincide=(h == r.sha256),
+                    bytes=p.stat().st_size, sha256_actual=h)
+
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=max_workers) as ex:
+        T = pd.DataFrame(list(ex.map(uno, H.itertuples(index=False))))
+    T["sha256_esperado"] = H["sha256"].values
+    out = cfg.salida / "G1_integridad_sha256.csv"
+    T.to_csv(out, index=False)
+    falt, dist = int((~T.existe).sum()), int((T.existe & ~T.coincide).sum())
+    ok = len(T) >= c.get("archivos_min", 1) and falt <= c["faltantes_max"] and dist <= c["distintos_max"]
+    return resultado("G1", "Cryptographic integrity against the manifest of 14-Oct", "APROBADA" if ok else "FALLIDA",
+                     "0 missing and 0 different (SHA-256); files >= %d" % c.get("archivos_min", 1),
+                     dict(bytes=int(T.bytes.sum()), segundos=round(time.time() - t0, 1)), [out, man],
+                     pob=poblacion(len(T), int(T.existe.sum()), int(T.coincide.sum()), dist, falt, 0)), T
+
+
+# ============================================================================= G2 coverage
+def decidir_g2(brutos: dict, idxs: dict, c: dict, existe=lambda red, a: True):
+    problemas, info = [], {}
+    for red, idx in idxs.items():
+        b = brutos[red]
+        bp = b[b["perfil"] != "PRUEBA"]
+        dup = bp[bp.duplicated("archivo", keep=False)]
+        cols_dis = [x for x in c["campos_pareados"] if x in bp]
+        contradictorias = 0
+        if len(dup):
+            contradictorias = int(dup.groupby("archivo")[cols_dis + ["id", "variante", "viento_ms"]]
+                                  .nunique().gt(1).any(axis=1).sum())
+        info[red] = dict(filas_brutas=len(b), filas_prueba=int((b["perfil"] == "PRUEBA").sum()),
+                         archivos_repetidos=int(dup.archivo.nunique()),
+                         repeticiones_contradictorias=contradictorias, casos_tras_politica=len(idx))
+        if contradictorias:
+            problemas.append(f"{red}: {contradictorias} files with repeated rows of contradictory design")
+        # exact product of the design: each id in all the declared contexts
+        ctx_esp = set(c["contextos"][red])
+        ctx = idx["variante"] + "_" + idx["viento_n"]
+        ids = idx["id"].unique()
+        if c["definiciones"].get(red) is not None and len(ids) != c["definiciones"][red]:
+            problemas.append(f"{red}: {len(ids)} definitions (expected {c['definiciones'][red]})")
+        pres = set(zip(idx["id"], ctx))
+        faltan = [(i, x) for i in ids for x in ctx_esp if (i, x) not in pres]
+        sobran = sorted(set(ctx) - ctx_esp)
+        if faltan:
+            problemas.append(f"{red}: {len(faltan)} id×context combinations missing (e.g. {faltan[:3]})")
+        if sobran:
+            problemas.append(f"{red}: undeclared contexts {sobran}")
+        dupid = int(pd.Series(list(zip(idx["id"], ctx))).duplicated().sum())
+        if dupid:
+            problemas.append(f"{red}: {dupid} id×context identities with more than one file")
+        fam = idx.groupby("familia").size().to_dict()
+        for f, n in c["familias_esperadas"].get(red, {}).items():
+            if fam.get(f, 0) != n:
+                problemas.append(f"{red}: {f} has {fam.get(f, 0)}, expected {n}")
+        no_exist = [a for a in idx.archivo if not existe(red, a)]
+        if no_exist:
+            problemas.append(f"{red}: {len(no_exist)} files of the index do not exist")
+        err = pd.to_numeric(idx.get("errores_emt", pd.Series([""] * len(idx))), errors="coerce")
+        if int((err.fillna(-1) != 0).sum()) > c["errores_emt_max"]:
+            problemas.append(f"{red}: {int((err.fillna(-1) != 0).sum())} cases with errores_emt != 0 or empty")
+        a = idx[idx.variante == "DFIG"]
+        bb = idx[idx.variante == "SYNC_EQ"]
+        par = a.merge(bb, on=["id", "viento_n"], suffixes=("_D", "_S"), how="outer", indicator=True)
+        if (par._merge != "both").any():
+            problemas.append(f"{red}: {int((par._merge != 'both').sum())} DFIG/SYNC_EQ cases without a pair")
+        dif = {x: int((par[x + "_D"].fillna("").astype(str) != par[x + "_S"].fillna("").astype(str)).sum())
+               for x in cols_dis if x + "_D" in par}
+        dif = {k: v for k, v in dif.items() if v}
+        if dif:
+            problemas.append(f"{red}: design fields differ between pairs {dif}")
+        info[red].update(definiciones=len(ids), contextos=sorted(set(ctx)), familias=fam,
+                         pares=int((par._merge == "both").sum()))
+    return ("APROBADA" if not problemas else "FALLIDA"), problemas, info
+
+
+def g2_cobertura(cfg: Config, crit: dict):
+    c = crit["G2_cobertura"]
+    brutos = {red: leer_indice_bruto(p) for red, p in cfg.redes.items()}
+    idxs = {red: politica_indice(b) for red, b in brutos.items()}
+    estado, problemas, info = decidir_g2(brutos, idxs, c, lambda red, a: (cfg.redes[red] / a).is_file())
+    out = cfg.salida / "G2_cobertura.csv"
+    pd.concat([i.groupby(["familia", "variante", "viento_n"]).size().rename("casos").reset_index().assign(red=r)
+               for r, i in idxs.items()]).to_csv(out, index=False)
+    n = sum(len(i) for i in idxs.values())
+    return resultado("G2", "Exact design coverage, uniqueness and pairing", estado,
+                     "exact declared id×context product; counts per family; no contradictory repetitions; "
+                     "errores_emt=0; DFIG/SYNC_EQ pairs complete and identical in design. Declared policy: "
+                     "last row per file, PRUEBA excluded (repetitions are reported).",
+                     dict(problemas=problemas, por_red=info), [out],
+                     pob=poblacion(c.get("casos_totales"), n, None, len(problemas), None, None)), idxs
+
+
+# ============================================================================= waveform reading (G3, G4, G6)
+def _rms_ciclo(x, t, a, b):
+    m = (t >= a) & (t < b)
+    return float(np.sqrt(np.mean(x[m] ** 2))) if m.any() else np.nan
+
+
+def _permitido(col, red, reglas):
+    return any(fnmatch.fnmatch(col, p) for p in list(reglas.get("_todas", [])) + list(reglas.get(red, [])))
+
+
+def elegibles_g4(idx: pd.DataFrame, ns, c4) -> tuple:
+    """Expected G4 population from the INDEX (not from the results)."""
+    rf = pd.to_numeric(idx.falla_rf_ohm, errors="coerce")
+    a, b = [], []
+    for _, r in idx[(idx.familia == "F1_FALLA") & (rf <= c4["rf_max_ohm"])].iterrows():
+        fl = ns["falla_de"](r.falla_linea_barra, r.falla_pct, r.falla_pct_desde)
+        if not fl or fl[0] != "lin" or not ns["LAZOS"].get(r.falla_tipo):
+            continue
+        for rele, v in ns["RELES2"].items():
+            if v[2] == fl[1] and not (r.variante == "SIN_PARQUE" and rele in ns["SIN_REL_SIN_PARQUE"]):
+                a.append((r.archivo, rele))
+    fases = {"AB", "BC", "CA"}
+    for _, r in idx[(idx.familia == "F2_Z3_SOSTENIDA") & (rf <= c4["rf_max_ohm"])
+                    & (idx.falla_linea_barra == "Line " + c4["infeed_linea"])
+                    & idx.variante.isin(["DFIG", "SYNC_EQ"])].iterrows():
+        lz = ns["LAZOS"].get(r.falla_tipo, [])
+        if lz and set(lz) <= fases:
+            b.append(r.archivo)
+    return a, b
+
+
+# ----------------------------------------------------------------------------- G10: events and measurement
+def _seq(X, k):
+    """k=1 positive, k=2 negative, k=0 zero, from phase phasors {a,b,c}."""
+    if k == 0:
+        return (X["a"] + X["b"] + X["c"]) / 3
+    if k == 1:
+        return (X["a"] + A * X["b"] + A * A * X["c"]) / 3
+    return (X["a"] + A * A * X["b"] + A * X["c"]) / 3
+
+
+def _fasores(ns, D, pref, nc):
+    return {f: ns["fasor"](D[f"{pref}_{f}"].to_numpy(float), nc) for f in "abc"}
+
+
+def g10_orientacion(ns, D, nc, tr, mp, c10):
+    """Pre-fault: the currents of both ends (into the line) must add up to the shunt charging current (pi)."""
+    out = []
+    for ln, (a, b, va, vb, ia, ib) in ns["TOPO"].items():
+        if not all(f"{p}_{f}" in D for p in (va, vb, ia, ib) for f in "abc") or not mp.any():
+            continue
+        B = c10["lineas"].get(ln, {}).get("B_uS", np.nan) * 1e-6
+        V1a, V1b = _seq(_fasores(ns, D, va, nc), 1)[mp], _seq(_fasores(ns, D, vb, nc), 1)[mp]
+        I1a, I1b = _seq(_fasores(ns, D, ia, nc), 1)[mp], _seq(_fasores(ns, D, ib, nc), 1)[mp]
+        imax = float(np.nanmedian(np.maximum(np.abs(I1a), np.abs(I1b))))
+        if not np.isfinite(imax) or imax < c10["a_corriente_min_kA"]:
+            out.append(dict(linea=ln, estado="sin_carga", imax_kA=imax))
+            continue
+        res = np.abs(I1a + I1b - 1j * B / 2 * (V1a + V1b)) / np.maximum(np.abs(I1a), np.abs(I1b))
+        Sa, Sb = 3 * V1a * np.conj(I1a), 3 * V1b * np.conj(I1b)
+        perd = (Sa.real + Sb.real) / np.maximum(np.abs(Sa.real), np.abs(Sb.real))
+        out.append(dict(linea=ln, estado="evaluado", imax_kA=imax, residuo_frac=float(np.nanmedian(res)),
+                        perdidas_frac=float(np.nanmedian(perd)), P_a_MW=float(np.nanmedian(Sa.real)),
+                        P_b_MW=float(np.nanmedian(Sb.real))))
+    return out
+
+
+def g10_localizacion(ns, D, nc, tr, ventanas, r):
+    """Two-ended location of each line fault (does not use LAZOS or zones)."""
+    out = []
+    for w in ventanas:
+        nombre, ta, tb, fl = w[0], w[1], w[2], w[5]
+        if nombre not in ("falla", "falla_ini") or not fl or fl[0] != "lin" or ta is None or tb is None:
+            continue
+        ln = fl[1]
+        a, b, va, vb, ia, ib = ns["TOPO"][ln]
+        tipo = r["falla_tipo"] if nombre == "falla" else "abcg"
+        clave = dict(ventana=nombre, linea=ln, m_etiqueta=float(fl[2]), tipo=tipo)
+        if not all(f"{p}_{f}" in D for p in (va, vb, ia, ib) for f in "abc"):
+            out.append(dict(clave, estado="no_disponible", motivo="canales"))
+            continue
+        k = 1 if ns["normal"](tipo) == "abc" else 2
+        Vs, Vr = _seq(_fasores(ns, D, va, nc), k), _seq(_fasores(ns, D, vb, nc), k)
+        Is, Ir = _seq(_fasores(ns, D, ia, nc), k), _seq(_fasores(ns, D, ib, nc), k)
+        z = ns["ZL"][ln][0]
+        with np.errstate(all="ignore"):
+            m = ((Vs - Vr + z * Ir) / (z * (Is + Ir))).real
+        mw = (tr >= ta + 2.0) & (tr < tb - 0.5) & np.isfinite(m)
+        if mw.sum() < 8:
+            out.append(dict(clave, estado="no_disponible", motivo=f"{int(mw.sum())} samples"))
+            continue
+        me = float(np.median(m[mw]))
+        out.append(dict(clave, estado="evaluado", secuencia=k, m_est=me, err_frac=abs(me - float(fl[2])),
+                        m_iqr=float(np.subtract(*np.percentile(m[mw], [75, 25])))))
+    return out
+
+
+def g10_trafo(ns, D, nc, tr, r, fl, dur_c):
+    """Bus fault behind T WF: loops chosen by the label versus loops that respond (minimum |Z|)."""
+    out = []
+    if not fl or fl[0] != "bus" or fl[1] not in ("1'", "T33"):
+        return out
+    mw = (tr >= 2.0) & (tr < dur_c - 0.5)
+    cache = {}
+    for rele in ("DR2'9", "R9-2'"):
+        vv, ii, *_r = ns["RELES2"][rele]
+        if not all(f"{p}_{f}" in D for p in (vv, ii) for f in "abc"):
+            continue
+        z, *_x = ns["lazos_rele"](D, nc, rele, cache)
+        mag = {lz: float(np.nanmedian(np.abs(z[lz][mw]))) if np.isfinite(z[lz][mw]).any() else np.nan for lz in z}
+        fin = {k: v for k, v in mag.items() if np.isfinite(v)}
+        if not fin:
+            continue
+        zmin = min(fin.values())
+        responden = sorted(k for k, v in fin.items() if v <= 1.1 * zmin)
+        etiqueta = ns["LAZOS"].get(r["falla_tipo"], [])
+        out.append(dict(rele=rele, barra=fl[1], tipo=r["falla_tipo"], lazos_etiqueta=",".join(etiqueta),
+                        lazos_responden=",".join(responden),
+                        etiqueta_incluye_respuesta=bool(set(etiqueta) & set(responden)),
+                        Z_min_ohm=zmin, Z_etiqueta_ohm=float(np.nanmin([mag.get(l, np.nan) for l in etiqueta]))
+                        if etiqueta else np.nan))
+    return out
+
+
+def inspeccionar_onda(tarea):
+    """Worker (separate process). tarea = (path, index_row, network, code_dir, criteria)."""
+    ruta, r, red, codigo_dir, crit = tarea
+    r = dict(r)
+    r["n_ciclo"] = int(float(r["n_ciclo"]))
+    c3, c4 = crit["G3_sanidad"], crit["G4_respuesta_conocida"]
+    out = dict(red=red, archivo=r["archivo"], id=r["id"], variante=r["variante"], viento_n=norm_viento(r["viento_ms"]),
+               familia=r["familia"], clase=r.get("clase", ""), estres=str(r.get("estres", "")), error="")
+    try:
+        ns = cargar_definiciones(Path(codigo_dir))
+        D = pd.read_csv(ruta)
+        nc = r["n_ciclo"]
+        t = D["t_ciclos"].to_numpy(float)
+        dt = np.diff(t)
+        out["t_ini"], out["t_fin"] = float(t[0]), float(t[-1])
+        out["t_estricto"] = bool((dt > 0).all()) and (bool((np.diff(D["t_s"].to_numpy(float)) > 0).all())
+                                                      if "t_s" in D else True)
+        out["error_malla_ciclos"] = float(np.max(np.abs(dt - 1.0 / nc)))
+        # --- inventory and non-finite values
+        req = canales_requeridos(ns, r["variante"], c3.get("canales_exentos", {}))
+        faltan = [x for x in req if x not in D.columns]
+        out["canales_requeridos"] = len(req)
+        out["canales_faltantes"] = ",".join(faltan)
+        num = D.select_dtypes(include="number")
+        nf = {k: int((~np.isfinite(num[k].to_numpy(float))).sum()) for k in num.columns}
+        nf = {k: v for k, v in nf.items() if v}
+        noreal = [k for k in D.columns if k not in num.columns]
+        out["columnas_no_numericas"] = ",".join(noreal)
+        out["no_finitos_requeridos"] = int(sum(v for k, v in nf.items() if k in req))
+        out["no_finitos_no_permitidos"] = json.dumps({k: v for k, v in nf.items()
+                                                      if k not in req and not _permitido(k, red, c3["no_finitos_permitidos"])})
+        out["no_finitos_permitidos"] = json.dumps({k: v for k, v in nf.items()
+                                                   if k not in req and _permitido(k, red, c3["no_finitos_permitidos"])})
+        # --- pre-fault
+        dec = nc // ns["N_RELE"]
+        tr = t[::dec]
+        pa, pb = c3["prefalla_ventana_ciclos"]
+        pa = max(pa, float(t[0]) + c3["prefalla_guarda_inicio_ciclos"])
+        mp = (tr >= pa) & (tr < pb)
+        out["prefalla_ventana"] = f"{pa:g}..{pb:g}"
+        out["prefalla_muestras"] = int(mp.sum())
+
+        def seq1(pref):
+            if not all(f"{pref}_{f}" in D for f in "abc"):
+                return None
+            X = {f: ns["fasor"](D[f"{pref}_{f}"].to_numpy(float), nc) for f in "abc"}
+            return (X["a"] + A * X["b"] + A * A * X["c"]) / 3
+
+        var = []
+        for pref in ("V2p", "V9"):
+            v1 = seq1(pref)
+            if v1 is not None and mp.sum() >= ns["N_RELE"]:
+                m = np.abs(v1[mp])
+                m = m[np.isfinite(m)]
+                if len(m):
+                    var.append(100 * (m.max() - m.min()) / np.mean(m))
+                    if pref == "V2p":
+                        out["V1_2p_kV"] = float(np.mean(m))
+        out["prefalla_var_V1_pct"] = float(max(var)) if var else np.nan
+        v1, i1 = seq1("V2p"), seq1("Iw")
+        if v1 is not None and i1 is not None and mp.any():
+            S = 3 * v1[mp] * np.conj(i1[mp])
+            S = S[np.isfinite(S)]
+            if len(S):
+                out["P_2p_MW"], out["Q_2p_Mvar"] = float(np.mean(S.real)), float(np.mean(S.imag))
+        # --- event
+        es_falla = r.get("clase") == "falla"
+        t_ev = [0.0]
+        tf2, te = _f(r.get("t_falla2_s")), _f(r.get("t_evento_s"))
+        if np.isfinite(tf2) and np.isfinite(te):
+            t_ev.append((tf2 - te) * F0)
+        cambios, n_fin = [], int(np.floor(t[-1]))
+        for tev in (t_ev if es_falla else [0.0]):
+            mx = np.nan
+            for col in [x for x in req if x in D]:
+                x = D[col].to_numpy(float)
+                a0 = _rms_ciclo(x, t, tev - 1.0, tev)
+                posts = ([_rms_ciclo(x, t, tev + 1.0, tev + 2.0)] if es_falla
+                         else [_rms_ciclo(x, t, k, k + 1.0) for k in range(int(tev), n_fin)])
+                for a1 in posts:
+                    if np.isfinite(a0) and np.isfinite(a1) and max(a0, a1) > 1e-6:
+                        v = 100 * abs(a1 - a0) / max(a0, 1e-6)
+                        mx = v if not np.isfinite(mx) else max(mx, v)
+            cambios.append(mx)
+        out["evento_cambio_min_pct"] = float(np.min(cambios)) if cambios and np.all(np.isfinite(cambios)) else np.nan
+        out["evento_metodo"] = "2 cycles after each fault" if es_falla else "max. deviation in the record"
+        # --- windows: minimum duration and contained in the exported time
+        ventanas = ns["ventanas_de"](pd.Series(r), float(tr[-1]) + 1e-9)
+        criticas = set(c3["ventanas_criticas"])
+        mal, info = [], []
+        for w in ventanas:
+            nombre, ta, tb = w[0], w[1], w[2]
+            if ta is None or tb is None:
+                (mal if nombre in criticas else info).append(f"{nombre}:undefined")
+                continue
+            if (tb - ta) < c3["ventana_min_ciclos"]:
+                (mal if nombre in criticas else info).append(f"{nombre}:{tb - ta:.2f}c")
+            if ta < t[0] - 1e-6 or tb > t[-1] + 1e-6:
+                (mal if nombre in criticas else info).append(f"{nombre}:outside_the_record")
+        out["ventanas"] = len(ventanas)
+        out["ventanas_criticas_mal"] = ";".join(mal)
+        out["ventanas_info"] = ";".join(info)
+        # --- phases
+        out["fases_estado"] = ""
+        if es_falla:
+            fm, metodo = ns["fases_medidas"](pd.Series(r), D)
+            out["fases_etiqueta"], out["fases_metodo"], out["fases_medidas"] = r["falla_tipo"], metodo, fm or ""
+            if fm is None:
+                out["fases_estado"] = ("no_verificable_permitido" if metodo in c3["fases_no_verificables_permitidos"]
+                                       else "no_verificable")
+            else:
+                out["fases_estado"] = "coincide" if ns["normal"](fm) == ns["normal"](r["falla_tipo"]) else "no_coincide"
+        # --- G10 (does not use LAZOS or zones for a/b)
+        c10 = crit.get("G10_eventos_y_medida")
+        if c10:
+            out["g10a"] = json.dumps(g10_orientacion(ns, D, nc, tr, mp, c10))
+            out["g10b"] = json.dumps(g10_localizacion(ns, D, nc, tr, ventanas, r))
+            fl0 = ns["falla_de"](r.get("falla_linea_barra"), r.get("falla_pct"), r.get("falla_pct_desde"))
+            out["g10d"] = json.dumps(g10_trafo(ns, D, nc, tr, r, fl0, _f(r.get("falla_dur_s")) * F0)
+                                     if r.get("clase") == "falla" else [])
+        # --- G4a: bolted fault on the own line
+        g4a = []
+        rf = _f(r.get("falla_rf_ohm"))
+        fl = ns["falla_de"](r.get("falla_linea_barra"), r.get("falla_pct"), r.get("falla_pct_desde"))
+        dur_c = _f(r.get("falla_dur_s")) * F0
+        if r["familia"] == "F1_FALLA" and np.isfinite(rf) and rf <= c4["rf_max_ohm"] and fl and fl[0] == "lin":
+            w0, w1 = c4["ventana_F1_ciclos"]
+            mw = (tr >= w0) & (tr < dur_c + w1)
+            cache = {}
+            for rele, (vv, ii, ln, *_rest) in ns["RELES2"].items():
+                if ln != fl[1] or (r["variante"] == "SIN_PARQUE" and rele in ns["SIN_REL_SIN_PARQUE"]):
+                    continue
+                if not all(f"{p}_{f}" in D for p in (vv, ii) for f in "abc"):
+                    g4a.append(dict(rele=rele, estado="no_disponible", motivo="canales"))
+                    continue
+                z, *_x = ns["lazos_rele"](D, nc, rele, cache)
+                zesp = ns["z_camino"](rele, fl)
+                zl = abs(ns["ZL"][ln][0])
+                errs = []
+                for lazo in ns["LAZOS"].get(r["falla_tipo"], []):
+                    zz = z[lazo][mw]
+                    zz = zz[np.isfinite(zz)]
+                    if len(zz):
+                        errs.append(100 * abs(np.median(zz.real) + 1j * np.median(zz.imag) - zesp) / zl)
+                g4a.append(dict(rele=rele, estado="evaluado" if errs else "no_disponible",
+                                err_pct_ZL=float(max(errs)) if errs else None, fuente_debil=(rele == "DR2'9")))
+        out["g4a"] = json.dumps(g4a)
+        # --- G4b: infeed law with diagnostic decomposition
+        g4b = {}
+        if (r["familia"] == "F2_Z3_SOSTENIDA" and np.isfinite(rf) and rf <= c4["rf_max_ohm"] and fl
+                and fl[0] == "lin" and fl[1] == c4["infeed_linea"] and r["variante"] in ("DFIG", "SYNC_EQ")):
+            todos = ns["LAZOS"].get(r["falla_tipo"], [])
+            if todos and set(todos) <= {"AB", "BC", "CA"}:
+                rele = c4["infeed_rele"]
+                vv, ii, ln, *_rest = ns["RELES2"][rele]
+                topo = ns["TOPO"][fl[1]]
+                vb9 = topo[3] if topo[1] == "9" else topo[2]
+                ia9 = topo[5] if topo[1] == "9" else topo[4]
+                p9 = (1 - fl[2]) if topo[0] != "9" else fl[2]
+                F = {p: {f: ns["fasor"](D[f"{p}_{f}"].to_numpy(float), nc) for f in "abc"} for p in (vv, ii, vb9, ia9)}
+                w0, w1 = c4["ventana_F2_ciclos"]
+                mw = (tr >= w0) & (tr < min(w1, dur_c - 1))
+                par = {"AB": ("a", "b"), "BC": ("b", "c"), "CA": ("c", "a")}
+                z29, z89 = ns["ZL"][ln][0], ns["ZL"][fl[1]][0]
+                filas = []
+                for lazo in todos:
+                    f1, f2 = par[lazo]
+                    V2 = F[vv][f1] - F[vv][f2]
+                    IR = F[ii][f1] - F[ii][f2]
+                    V9 = F[vb9][f1] - F[vb9][f2]
+                    IA = F[ia9][f1] - F[ia9][f2]
+                    with np.errstate(all="ignore"):
+                        zm = V2 / IR
+                        K = IA / IR
+                        zp = z29 + K * p9 * z89
+                        e = np.abs(zm - zp) / np.abs(zm)
+                        e_29 = np.abs((V2 - V9) - z29 * IR) / np.abs(V2)       # section 2'-9: series model
+                        e_89 = np.abs(V9 - p9 * z89 * IA) / np.abs(V2)         # section 9-fault: series model
+                    ok = mw & np.isfinite(e)
+                    sub = {}
+                    for (s0, s1) in c4.get("subventanas_diagnostico", []):
+                        ms = ok & (tr >= s0) & (tr < s1)
+                        sub[f"err_{s0:g}_{s1:g}c"] = float(np.median(100 * e[ms])) if ms.any() else None
+                    if ok.any():
+                        filas.append(dict(lazo=lazo, sub=sub, err=float(np.median(100 * e[ok])),
+                                          err_p90=float(np.percentile(100 * e[ok], 90)),
+                                          e29=float(np.median(100 * e_29[ok])), e89=float(np.median(100 * e_89[ok])),
+                                          K_abs=float(np.median(np.abs(K[ok]))),
+                                          K_ang=float(np.degrees(np.median(np.angle(K[ok]))))))
+                if filas:
+                    peor = max(filas, key=lambda x: x["err"])
+                    g4b = dict(estado="evaluado", err_pct_Z=peor["err"], err_p90=peor["err_p90"], **peor["sub"],
+                               resid_tramo_29_pct=peor["e29"], resid_tramo_89_pct=peor["e89"], lazo_peor=peor["lazo"],
+                               K_abs=float(np.mean([x["K_abs"] for x in filas])), K_ang=peor["K_ang"], p9=p9,
+                               tipo=r["falla_tipo"])
+                else:
+                    g4b = dict(estado="no_disponible")
+        out["g4b"] = json.dumps(g4b)
+    except Exception as exc:
+        out["error"] = "%s: %s" % (type(exc).__name__, exc)
+    return out
+
+
+def seleccionar_muestra(idx: pd.DataFrame, k: int, extra_archivos: set) -> pd.DataFrame:
+    """k cases per family + cases eligible for G4, closed over the pairs: if an id×wind enters, DFIG and
+    SYNC_EQ both enter (the sample never breaks a pair on purpose)."""
+    extra = idx[idx.archivo.isin(extra_archivos)]
+    base = pd.concat([idx.groupby("familia", group_keys=False).head(k),
+                      extra.groupby(["familia", "variante"], group_keys=False).head(k)])
+    claves = set(zip(base.id, base.viento_n))
+    en_par = idx.variante.isin(["DFIG", "SYNC_EQ"]) & pd.Series([x in claves for x in zip(idx.id, idx.viento_n)],
+                                                                 index=idx.index)
+    return pd.concat([base, idx[en_par]]).drop_duplicates("archivo")
+
+
+def recorrer_ondas(cfg: Config, crit: dict, idxs: dict, T1: pd.DataFrame):
+    """One pass over the waveforms. Cache tied to code, criteria, indices, input hashes and mode."""
+    sel = {}
+    ns = cargar_definiciones(cfg.codigo_rele)
+    for red, idx in idxs.items():
+        if not cfg.es_muestra:
+            sel[red] = idx
+            continue
+        ea, eb = elegibles_g4(idx, ns, crit["G4_respuesta_conocida"])
+        sel[red] = seleccionar_muestra(idx, cfg.muestra_por_familia, {a for a, _ in ea} | set(eb))
+    h1 = T1.set_index(["red", "archivo"])["sha256_actual"].to_dict()
+    entradas = sorted((red, a, h1.get((red, a), "SIN_HASH")) for red, s in sel.items() for a in s.archivo)
+    clave = hashlib.sha256(json.dumps(dict(codigo=huella_codigo(cfg), indices=cfg.huellas_inicio.get("indices"),
+                                           entradas=entradas, muestra=cfg.muestra_por_familia),
+                                      sort_keys=True).encode()).hexdigest()[:20]
+    cache_dir = cfg.salida_raiz / "_cache"
+    cache_dir.mkdir(exist_ok=True)
+    cache_f = cache_dir / f"ondas_{clave}.csv"
+    esperado = {(red, a) for red, a, _h in entradas}
+    if cache_f.exists():
+        W = pd.read_csv(cache_f, dtype={"id": str, "archivo": str, "viento_n": str})
+        if set(zip(W.red, W.archivo)) == esperado and len(W) == len(esperado):
+            W.to_csv(cfg.salida / "ondas.csv", index=False)
+            print(f"  cache verified ({len(W)} waveforms, key {clave})")
+            return W, cfg.salida / "ondas.csv", dict(clave=clave, reutilizada=True)
+    crit_min = {k: crit[k] for k in ("G3_sanidad", "G4_respuesta_conocida", "G10_eventos_y_medida") if k in crit}
+    tareas = [(str(cfg.redes[red] / r["archivo"]), r.drop(labels=["viento_n"]).to_dict(), red, str(cfg.codigo_rele),
+               crit_min) for red, s in sel.items() for _, r in s.iterrows()]
+    t0, filas = time.time(), []
+    if cfg.n_jobs > 1:
+        with ProcessPoolExecutor(max_workers=cfg.n_jobs) as ex:
+            for k, o in enumerate(ex.map(inspeccionar_onda, tareas, chunksize=8), 1):
+                filas.append(o)
+                if k % 500 == 0:
+                    print(f"  {k}/{len(tareas)} waveforms ({time.time() - t0:.0f} s)", flush=True)
+    else:
+        filas = [inspeccionar_onda(x) for x in tareas]
+    W = pd.DataFrame(filas)
+    W.to_csv(cache_f, index=False)
+    W.to_csv(cfg.salida / "ondas.csv", index=False)
+    print(f"  {len(W)} waveforms in {time.time() - t0:.0f} s", flush=True)
+    return W, cfg.salida / "ondas.csv", dict(clave=clave, reutilizada=False)
+
+
+# ============================================================================= G3
+def decidir_g3(W: pd.DataFrame, esperado: set, c: dict, es_muestra: bool):
+    W = W.copy()
+    for col, dflt in (("error", ""), ("canales_faltantes", ""), ("no_finitos_no_permitidos", "{}"),
+                      ("ventanas_criticas_mal", ""), ("fases_estado", ""), ("estres", ""), ("clase", "")):
+        if col not in W:
+            W[col] = dflt
+        W[col] = W[col].fillna(dflt).astype(str)
+    excl = "|".join(c["evento_excluir_si_estres_contiene"])
+    rampa = W.estres.str.lower().str.contains(excl) if excl else pd.Series(False, index=W.index)
+    req = pd.to_numeric(W.get("canales_requeridos", 0), errors="coerce").fillna(0)
+    malos = {
+        "error_lectura": W.error != "",
+        "sin_inventario": req <= 0,
+        "canales_requeridos_faltantes": W.canales_faltantes != "",
+        "no_finitos_en_requeridos": pd.to_numeric(W.get("no_finitos_requeridos"), errors="coerce").fillna(1) > 0,
+        "no_finitos_no_permitidos": W.no_finitos_no_permitidos != "{}",
+        "tiempo_no_estricto": ~W.get("t_estricto", pd.Series(False, index=W.index)).fillna(False).astype(bool),
+        "malla_no_uniforme": ~(pd.to_numeric(W.get("error_malla_ciclos"), errors="coerce") <= c["max_error_malla_ciclos"]),
+        "prefalla_no_medible_o_inestable": ~(pd.to_numeric(W.get("prefalla_var_V1_pct"), errors="coerce")
+                                             <= c["prefalla_variacion_V1_max_pct"]),
+        "evento_no_detectado": ~(pd.to_numeric(W.get("evento_cambio_min_pct"), errors="coerce")
+                                 >= c["evento_cambio_rms_min_pct"]) & ~rampa,
+        "ventana_critica_mal": W.ventanas_criticas_mal != "",
+        "fases_no_coinciden": W.fases_estado == "no_coincide",
+        "fases_no_verificables_sin_motivo": W.fases_estado == "no_verificable",
+    }
+    malos["fila_duplicada"] = W.duplicated(["red", "archivo"], keep=False)
+    conteo = {k: int(v.sum()) for k, v in malos.items()}
+    evaluados = set(zip(W.red, W.archivo))
+    faltan, sobran = esperado - evaluados, evaluados - esperado
+    fallas = W[W.clase == "falla"]
+    verif = fallas[fallas.fases_estado.isin(["coincide", "no_coincide"])]
+    pct = 100 * (verif.fases_estado == "coincide").mean() if len(verif) else np.nan
+    malo_fila = np.logical_or.reduce([v.values for v in malos.values()]) if len(W) else np.array([], bool)
+    problemas = [k for k, v in conteo.items() if v]
+    if len(fallas) and not len(verif):
+        problemas.append("no verifiable phase")
+    if len(verif) and pct < c["fases_coincidencia_min_pct"]:
+        problemas.append("phase agreement %.2f %%" % pct)
+    if faltan or sobran:
+        problemas.append(f"coverage: {len(faltan)} expected not evaluated, {len(sobran)} not expected")
+    if es_muestra:
+        estado = "MUESTRA"
+    else:
+        estado = "APROBADA" if not problemas else "FALLIDA"
+    info = dict(problemas=problemas, conteo=conteo, fases_verificadas=len(verif),
+                fases_coinciden_pct=None if np.isnan(pct) else round(pct, 3), excluidas_evento_rampa=int(rampa.sum()))
+    unicos_ok = W[~malo_fila].drop_duplicates(["red", "archivo"])
+    unicos_mal = W[malo_fila].drop_duplicates(["red", "archivo"])
+    pob = poblacion(len(esperado), len(evaluados & esperado),
+                    len(set(zip(unicos_ok.red, unicos_ok.archivo)) & esperado - set(zip(unicos_mal.red, unicos_mal.archivo))),
+                    len(set(zip(unicos_mal.red, unicos_mal.archivo))), len(faltan), int(rampa.sum()))
+    return estado, info, pob, malos
+
+
+def g3_sanidad(cfg: Config, crit: dict, W, evid, idxs):
+    c = crit["G3_sanidad"]
+    esperado = set((red, a) for red, i in idxs.items() for a in i.archivo) if not cfg.es_muestra \
+        else set(zip(W.red, W.archivo))
+    estado, info, pob, malos = decidir_g3(W, esperado, c, cfg.es_muestra)
+    info["ventanas_no_criticas_cortas_por_familia"] = (
+        W[W.get("ventanas_info", pd.Series("", index=W.index)).fillna("").astype(str) != ""]
+        .groupby("familia").size().to_dict())
+    out = cfg.salida / "G3_ondas_observadas.csv"
+    pd.concat([W[m.values].assign(problema=k) for k, m in malos.items() if m.any()] or [pd.DataFrame()]).to_csv(out, index=False)
+    crit_txt = ("exact coverage of the index; inventory of V/I channels of the topology complete and finite; non-finite only "
+                "in declared channels; strict time and grid <= %g cycles; measurable pre-fault and |V1| var <= %g %%; event "
+                ">= %g %% (ramps excluded and listed); fault windows >= %g cycle and inside the record; phases = "
+                "label >= %g %% and non-verifiable only with a declared reason"
+                % (c["max_error_malla_ciclos"], c["prefalla_variacion_V1_max_pct"], c["evento_cambio_rms_min_pct"],
+                   c["ventana_min_ciclos"], c["fases_coincidencia_min_pct"]))
+    return resultado("G3", "Waveform sanity", estado, crit_txt, info, [evid, out], pob=pob)
+
+
+# ============================================================================= G4
+def decidir_g4(A4: pd.DataFrame, B4: pd.DataFrame, esp_a: set, esp_b: set, c: dict, es_muestra: bool):
+    """Only a row with a FINITE metric counts as evaluated; NaN/inf = not available. Duplicates and unexpected rows fail."""
+    problemas = []
+
+    def partir(D, col, claves):
+        if not len(D):
+            return D, D, set(), 0
+        v = pd.to_numeric(D[col], errors="coerce")
+        D = D.assign(**{col: v})                       # assign BEFORE filtering (pandas 3 expands rows otherwise)
+        ev = D[(D.estado == "evaluado") & np.isfinite(v)]
+        nf = int(((D.estado == "evaluado") & ~np.isfinite(v)).sum())
+        k = list(zip(*[ev[x] for x in claves])) if len(claves) > 1 else list(ev[claves[0]])
+        return ev, D, set(k), nf
+
+    ev_a, _, got_a, nf_a = partir(A4, "err_pct_ZL", ["archivo", "rele"])
+    ev_b, _, got_b, nf_b = partir(B4, "err_pct_Z", ["archivo"])
+    dup_a = len(ev_a) - len(got_a) if len(ev_a) else 0
+    dup_b = len(ev_b) - len(got_b) if len(ev_b) else 0
+    ines_a, ines_b = got_a - esp_a, got_b - esp_b
+    fa = ev_a[ev_a.err_pct_ZL > c["falla_propia_linea_tol_pct_ZL"]] if len(ev_a) else ev_a
+    fb = ev_b[ev_b.err_pct_Z > c["infeed_tol_pct_Z"]] if len(ev_b) else ev_b
+    if nf_a or nf_b:
+        problemas.append(f"non-finite metrics: a={nf_a}, b={nf_b}")
+    if dup_a or dup_b:
+        problemas.append(f"duplicated evaluations: a={dup_a}, b={dup_b}")
+    if ines_a or ines_b:
+        problemas.append(f"unexpected evaluations: a={len(ines_a)}, b={len(ines_b)}")
+    if not es_muestra and (esp_a - got_a):
+        problemas.append(f"a: {len(esp_a - got_a)} expected evaluations without a finite result")
+    if not es_muestra and (esp_b - got_b):
+        problemas.append(f"b: {len(esp_b - got_b)} expected evaluations without a finite result")
+    if not len(esp_a) or not len(esp_b):
+        problemas.append("empty expected population")
+    if len(fa):
+        problemas.append(f"a: {len(fa)} outside tolerance (max {fa.err_pct_ZL.max():.3f} %)")
+    if len(fb):
+        problemas.append(f"b: {len(fb)} outside tolerance (max {fb.err_pct_Z.max():.3f} %)")
+    if len(fa) or len(fb) or dup_a or dup_b or ines_a or ines_b:
+        estado = "FALLIDA"
+    elif es_muestra:
+        estado = "MUESTRA"
+    else:
+        estado = "APROBADA" if not problemas else "PARCIAL"
+    ok_a, ok_b = (got_a & esp_a), (got_b & esp_b)
+    pob = poblacion(len(esp_a) + len(esp_b), len(ok_a) + len(ok_b),
+                    len(ok_a) - len(fa) + len(ok_b) - len(fb), len(fa) + len(fb),
+                    len(esp_a - got_a) + len(esp_b - got_b), 0)
+    return estado, problemas, pob
+
+
+def g4_respuesta_conocida(cfg: Config, crit: dict, W: pd.DataFrame, idxs: dict):
+    c = crit["G4_respuesta_conocida"]
+    ns = cargar_definiciones(cfg.codigo_rele)
+    sel = set(zip(W.red, W.archivo))
+    esp_a, esp_b = set(), set()
+    for red, idx in idxs.items():
+        a, b = elegibles_g4(idx, ns, c)
+        esp_a |= {(f"{red}|{x}", rl) for x, rl in a if (red, x) in sel or not cfg.es_muestra}
+        esp_b |= {f"{red}|{x}" for x in b if (red, x) in sel or not cfg.es_muestra}
+    fa, fb = [], []
+    for _, w in W.iterrows():
+        for x in json.loads(w.get("g4a") if isinstance(w.get("g4a"), str) else "[]"):
+            fa.append(dict(red=w.red, archivo=f"{w.red}|{w.archivo}", id=w.id, variante=w.variante,
+                           viento=w.viento_n, **x))
+        d = json.loads(w.get("g4b") if isinstance(w.get("g4b"), str) and w.get("g4b") else "{}")
+        if d:
+            fb.append(dict(red=w.red, archivo=f"{w.red}|{w.archivo}", id=w.id, variante=w.variante,
+                           viento=w.viento_n, **d))
+    A4, B4 = pd.DataFrame(fa), pd.DataFrame(fb)
+    for D_, cols in ((A4, ["estado", "err_pct_ZL", "rele", "archivo"]), (B4, ["estado", "err_pct_Z", "archivo"])):
+        for col in cols:
+            if col not in D_:
+                D_[col] = pd.Series(dtype=float if col.startswith("err") else object)
+    estado, problemas, pob = decidir_g4(A4, B4, esp_a, esp_b, c, cfg.es_muestra)
+    oa, ob = cfg.salida / "G4a_falla_propia_linea.csv", cfg.salida / "G4b_ley_infeed.csv"
+    A4.to_csv(oa, index=False)
+    B4.to_csv(ob, index=False)
+    res = dict(problemas=problemas)
+    if len(A4) and (A4.estado == "evaluado").any():
+        ev = A4[A4.estado == "evaluado"]
+        res["a_por_tipo_terminal"] = {("weak source DR2'9" if k else "network terminals"):
+                                      dict(n=len(g), max_pct_ZL=round(float(g.err_pct_ZL.max()), 3),
+                                           mediana=round(float(g.err_pct_ZL.median()), 3))
+                                      for k, g in ev.groupby("fuente_debil")}
+    if len(B4) and (B4.estado == "evaluado").any():
+        ev = B4[B4.estado == "evaluado"]
+        res["b_infeed"] = dict(n=len(ev), max_pct_Z=round(float(ev.err_pct_Z.max()), 3),
+                               mediana=round(float(ev.err_pct_Z.median()), 3))
+        peores = ev.sort_values("err_pct_Z", ascending=False).head(6)
+        cols_sub = [x for x in peores.columns if x.startswith("err_") and x.endswith("c")]
+        res["b_peores_con_diagnostico"] = peores[[x for x in ["archivo", "variante", "viento", "tipo", "p9", "err_pct_Z",
+                                                              "err_p90"] + cols_sub + ["resid_tramo_29_pct",
+                                                              "resid_tramo_89_pct", "K_abs", "K_ang"] if x in peores]
+                                                 ].round(3).to_dict("records")
+        P = ev.assign(clave=ev.archivo.str.replace("DFIG_", "X_").str.replace("SYNC_EQ_", "X_"))
+        P = P.pivot_table(index=["red", "id", "viento"], columns="variante", values="K_abs")
+        if {"DFIG", "SYNC_EQ"} <= set(P.columns):
+            P = P.dropna()
+            res["b_K_DFIG_mayor"] = f"{int((P.DFIG > P.SYNC_EQ).sum())}/{len(P)} pairs"
+    return resultado("G4", "Analytical response of the measurement chain (m·Z_L and infeed law)", estado,
+                     "expected population derived from the index; a) bolted fault on the own line, ALL terminals "
+                     "(including the weak source DR2'9): |Z - m Z_L| <= %g %% |Z_L|; b) %s, bolted phase-to-phase faults on "
+                     "%s: |Z - Z_pred| <= %g %% |Z|. Diagnostic: series residual of each section (2'-9 and 9-fault)."
+                     % (c["falla_propia_linea_tol_pct_ZL"], c["infeed_rele"], c["infeed_linea"], c["infeed_tol_pct_Z"]),
+                     res, [oa, ob], pob=pob,
+                     notas="A failure is not solved by moving the tolerance: the residual per section indicates whether the "
+                           "series approximation (without capacitance/distributed parameters) or the measurement is the cause.")
+
+
+# ============================================================================= G6
+def decidir_g6(W: pd.DataFrame, esperados: set, c: dict, es_muestra: bool):
+    cols = ["red", "id", "viento_n", "P_2p_MW", "Q_2p_Mvar", "V1_2p_kV"]
+    for x in cols:
+        if x not in W:
+            W[x] = np.nan
+    a = W[W.variante == "DFIG"][cols]
+    b = W[W.variante == "SYNC_EQ"][cols]
+    Pp = a.merge(b, on=["red", "id", "viento_n"], suffixes=("_D", "_S"), how="outer", indicator=True,
+                 validate="one_to_one")
+    Pp["dP_MW"] = Pp.P_2p_MW_S - Pp.P_2p_MW_D
+    Pp["dQ_Mvar"] = Pp.Q_2p_Mvar_S - Pp.Q_2p_Mvar_D
+    Pp["dV1_pct"] = 100 * (Pp.V1_2p_kV_S - Pp.V1_2p_kV_D) / Pp.V1_2p_kV_D
+    S = np.hypot(Pp.P_2p_MW_D, Pp.Q_2p_Mvar_D)
+    tolP = np.maximum(c["P_tol_MW"], c["P_tol_pct"] / 100 * Pp.P_2p_MW_D.abs())
+    tolQ = np.maximum(c["Q_tol_Mvar"], c["Q_tol_pct_S"] / 100 * S)
+    Pp["ok"] = ((Pp._merge == "both") & (Pp.dP_MW.abs() <= tolP) & (Pp.dQ_Mvar.abs() <= tolQ)
+                & (Pp.dV1_pct.abs() <= c["V1_tol_pct"]))
+    got = set(zip(Pp.red, Pp.id, Pp.viento_n))
+    faltan = esperados - got if not es_muestra else set()
+    problemas = []
+    if faltan:
+        problemas.append(f"{len(faltan)} expected pairs not evaluated")
+    if (Pp._merge != "both").any():
+        problemas.append(f"{int((Pp._merge != 'both').sum())} incomplete pairs (one variant missing)")
+    nok = int((~Pp.ok).sum())
+    if nok:
+        problemas.append(f"{nok} pairs outside tolerance or without measurement")
+    if not len(Pp):
+        problemas.append("no pairs")
+    estado = "FALLIDA" if (nok or (Pp._merge != "both").any() or faltan or not len(Pp)) else \
+        ("MUESTRA" if es_muestra else "APROBADA")
+    pob = poblacion(len(esperados), len(got & esperados), int(Pp.ok.sum()), nok, len(faltan), 0)
+    return estado, problemas, pob, Pp
+
+
+def g6_pares(cfg: Config, crit: dict, W: pd.DataFrame, idxs: dict):
+    c = crit["G6_pares"]
+    esperados = set()
+    for red, idx in idxs.items():
+        d = idx[idx.variante == "DFIG"]
+        esperados |= set(zip([red] * len(d), d.id, d.viento_n))
+    estado, problemas, pob, Pp = decidir_g6(W.copy(), esperados, c, cfg.es_muestra)
+    out = cfg.salida / "G6_pares_prefalla.csv"
+    Pp.to_csv(out, index=False)
+    resumen = (Pp[Pp._merge == "both"].groupby(["red", "viento_n"])
+               .agg(pares=("ok", "size"), ok=("ok", "sum"), P_DFIG_MW=("P_2p_MW_D", "median"),
+                    dP_max_MW=("dP_MW", lambda s: s.abs().max()), dQ_max_Mvar=("dQ_Mvar", lambda s: s.abs().max()),
+                    dV1_max_pct=("dV1_pct", lambda s: s.abs().max())).round(3).reset_index())
+    return resultado("G6", "Electrical equivalence of ALL DFIG/SYNC_EQ pairs before the fault", estado,
+                     "expected pairs of the index (one-to-one); per pair |dP| <= max(%g MW, %g %%), |dQ| <= max(%g Mvar, "
+                     "%g %% S), |dV1| <= %g %% at Bus 2'" % (c["P_tol_MW"], c["P_tol_pct"], c["Q_tol_Mvar"],
+                                                            c["Q_tol_pct_S"], c["V1_tol_pct"]),
+                     dict(problemas=problemas, resumen=resumen), [out], pob=pob)
+
+
+# ============================================================================= G5 convergence (T14.6 / T23)
+def _leer_corrida(carpeta: Path, caso: str):
+    p = carpeta / f"{caso}.csv"
+    if not p.exists():
+        ip = carpeta / "indice_piloto.csv"
+        if ip.exists():
+            I = pd.read_csv(ip, dtype=str)
+            m = I[I["id"] == caso]
+            if len(m) and "csv" in I:
+                p = carpeta / m.iloc[-1]["csv"]
+    return pd.read_csv(p) if p.exists() else None
+
+
+def primera_entrada(ns, rele, z: dict, lazos, t, k, w0, w1, disponible=False):
+    """First CHRONOLOGICAL stretch with N_CONS consecutive samples inside zone k (geometry; any loop).
+    disponible=False -> geometric start of the stretch; True -> instant at which the qualification is available
+    (last sample of the N_CONS), which is what is causally observable."""
+    m = (t >= w0) & (t < w1)
+    d = np.zeros(len(t), bool)
+    for lz in lazos:
+        zz = z[lz]
+        d |= ns["dentro"](ns["POLY"][rele][k], np.where(np.isfinite(zz), zz, 1e9 + 0j)) & np.isfinite(zz)
+    d &= m
+    run = 0
+    for i, v in enumerate(d):
+        run = run + 1 if v else 0
+        if run >= ns["N_CONS"]:
+            return float(t[i] if disponible else t[i - ns["N_CONS"] + 1])
+    return None
+
+
+def _dist_frontera(poly, z):
+    """Distance (ohm) of each z to the edges of the polygon."""
+    P = np.asarray(poly)
+    d = np.full(len(z), np.inf)
+    x, y = np.real(z), np.imag(z)
+    for i in range(len(P)):
+        (x0, y0), (x1, y1) = P[i], P[(i + 1) % len(P)]
+        dx, dy = x1 - x0, y1 - y0
+        L2 = dx * dx + dy * dy
+        u = np.clip(((x - x0) * dx + (y - y0) * dy) / L2, 0, 1) if L2 > 0 else 0
+        d = np.minimum(d, np.hypot(x - (x0 + u * dx), y - (y0 + u * dy)))
+    return d
+
+
+def comparar_par(ns, Da, Db, tipo, c, dt_grueso_s, reles):
+    """T14.6 metrics between run a (coarse) and b (fine). Returns ONE row per expected relay×loop, also the
+    non-evaluable ones (with reason). V/I phasors per channel with a floor relative to the PRE-FAULT; exclusions recorded."""
+    nca = int(round(1 / np.median(np.diff(Da.t_ciclos))))
+    ncb = int(round(1 / np.median(np.diff(Db.t_ciclos))))
+    ta = np.round(Da.t_ciclos.to_numpy()[::nca // ns["N_RELE"]], 6)
+    tb = np.round(Db.t_ciclos.to_numpy()[::ncb // ns["N_RELE"]], 6)
+    comunes, ia, ib = np.intersect1d(ta, tb, return_indices=True)
+    w0, w1 = c["ventana_ciclos"]
+    mw = (comunes >= w0) & (comunes < w1)
+    n_esp = int(round((w1 - w0) * ns["N_RELE"]))
+    n_min = int(np.ceil(c["cobertura_min_frac"] * n_esp))
+    mp = (comunes >= -3) & (comunes < -1)
+    lazos = ns["LAZOS"][tipo]
+    filas = []
+    tol_t = 1.0 / (F0 * ns["N_RELE"]) + dt_grueso_s
+    for rele in reles:
+        vv, ii, ln, *_r = ns["RELES2"][rele]
+        if not all(f"{p}_{f}" in Da and f"{p}_{f}" in Db for p in (vv, ii) for f in "abc"):
+            filas += [dict(rele=rele, lazo=lz, evaluable=False, motivo="missing channels") for lz in lazos]
+            continue
+        rho = alcances(ns, rele)
+        za, _z1a, lza, _ = ns["lazos_rele"](Da, nca, rele, {})
+        zb, _z1b, lzb, _ = ns["lazos_rele"](Db, ncb, rele, {})
+        # phasors per channel: floor = fraction of the PRE-FAULT magnitude of the same channel in the fine run
+        canales, dfas = {}, []
+        for p in (vv, ii):
+            for f in "abc":
+                xa = ns["fasor"](Da[f"{p}_{f}"].to_numpy(float), nca)[ia]
+                xb = ns["fasor"](Db[f"{p}_{f}"].to_numpy(float), ncb)[ib]
+                pre = np.nanmedian(np.abs(xb[mp])) if mp.any() else np.nan
+                piso = c["piso_fasor_rel_prefalla"] * pre if np.isfinite(pre) else np.inf
+                en_v = mw & np.isfinite(xa) & np.isfinite(xb)
+                ok = en_v & (np.abs(xb) > piso)
+                canales[f"{p}_{f}"] = dict(muestras=int(ok.sum()), bajo_piso=int((en_v & ~ok).sum()))
+                if ok.sum() >= n_min:
+                    dfas.append(100 * np.linalg.norm(xa[ok] - xb[ok]) / np.linalg.norm(xb[ok]))
+        canales_no_eval = [k for k, v in canales.items() if v["muestras"] < n_min]
+        # pickup (available instant) per zone
+        dpk, pk_ok = {}, True
+        for k in (1, 2, 3):
+            pa = primera_entrada(ns, rele, za, lazos, ta, k, 0.0, 6.0, disponible=True)
+            pb = primera_entrada(ns, rele, zb, lazos, tb, k, 0.0, 6.0, disponible=True)
+            if (pa is None) != (pb is None):
+                dpk[k], pk_ok = "solo_en_uno", False
+            elif pa is not None:
+                dt = abs(pa - pb) / F0
+                dpk[k] = round(dt * 1e3, 4)
+                pk_ok &= dt <= tol_t + 1e-12
+
+        def zona(z):
+            out = np.zeros(len(z), int)
+            for k in (3, 2, 1):
+                out[ns["dentro"](ns["POLY"][rele][k], z)] = k
+            return out
+
+        for lz in lazos:
+            A_, B_ = za[lz][ia][mw], zb[lz][ib][mw]
+            ok = np.isfinite(A_) & np.isfinite(B_)
+            n = int(ok.sum())
+            base = dict(rele=rele, lazo=lz, muestras=n, muestras_esperadas=n_esp,
+                        canales=json.dumps(canales), canales_no_evaluables=",".join(canales_no_eval),
+                        pickup_dif_ms=json.dumps(dpk), pickup_ok=bool(pk_ok))
+            if n < n_min:
+                filas.append(dict(base, evaluable=False, motivo=f"Z samples {n}<{n_min}"))
+                continue
+            d = np.abs(A_[ok] - B_[ok])
+            ca, cb = zona(A_[ok]), zona(B_[ok])
+            banda = c["banda_frontera_pct_alcance"] / 100 * rho[3]
+            lejos = np.min(np.vstack([_dist_frontera(ns["POLY"][rele][k], B_[ok]) for k in (1, 2, 3)]), axis=0) > banda
+            filas.append(dict(base, evaluable=True, motivo="",
+                              dZ_rms_pct_rho3=float(100 * np.sqrt(np.mean(d ** 2)) / rho[3]),
+                              dZ_max_pct_rho3=float(100 * d.max() / rho[3]),
+                              clasif_distinta_fuera_banda=int(((ca != cb) & lejos).sum()),
+                              dfasor_max_pct=float(max(dfas)) if dfas else np.nan,
+                              canales_excluidos_por_piso=",".join(canales_no_eval),
+                              diag_hist_mediana_pct=float(np.median(100 * d / np.maximum(np.abs(B_[ok]),
+                                                                                      abs(ns["ZL"][ln][0]))))))
+    return filas
+
+
+def dt_efectivo(carpeta: Path):
+    """dtemt actually used, if the run recorded it (integracion.json)."""
+    f = Path(carpeta) / "integracion.json"
+    if f.exists():
+        try:
+            return float(json.loads(f.read_text(encoding="utf-8"))["dtemt_usado"])
+        except Exception:
+            return None
+    return None
+
+
+def _prefalla_estado(ns, D):
+    """P, Q (Bus 2', relay chain), |V1| and speed (if it exists) in cycles [-3,-1)."""
+    nc = int(round(1 / np.median(np.diff(D.t_ciclos))))
+    t = D.t_ciclos.to_numpy()[::nc // ns["N_RELE"]]
+    m = (t >= -3) & (t < -1)
+    out = {}
+    if all(f"{p}_{f}" in D for p in ("V2p", "Iw") for f in "abc") and m.any():
+        X = {(p, f): ns["fasor"](D[f"{p}_{f}"].to_numpy(float), nc) for p in ("V2p", "Iw") for f in "abc"}
+        v1 = (X["V2p", "a"] + A * X["V2p", "b"] + A * A * X["V2p", "c"]) / 3
+        i1 = (X["Iw", "a"] + A * X["Iw", "b"] + A * A * X["Iw", "c"]) / 3
+        S = 3 * v1[m] * np.conj(i1[m])
+        out.update(P=float(np.nanmean(S.real)), Q=float(np.nanmean(S.imag)), V1=float(np.nanmean(np.abs(v1[m]))))
+    if "speed" in D:
+        out["speed"] = float(D["speed"][(D.t_ciclos >= -3) & (D.t_ciclos < -1)].mean())
+    return out
+
+
+def prefalla_comparable(ns, Da, Db, tol_pct):
+    """Requires P, Q and |V1| (and speed if both have it); P and Q are compared against |S|."""
+    a, b = _prefalla_estado(ns, Da), _prefalla_estado(ns, Db)
+    req = [x for x in ("P", "Q", "V1") if x not in a or x not in b]
+    if req:
+        return False, {"faltan": req}
+    S = max(np.hypot(b["P"], b["Q"]), 1e-9)
+    dif = {"P": 100 * abs(a["P"] - b["P"]) / S, "Q": 100 * abs(a["Q"] - b["Q"]) / S,
+           "V1": 100 * abs(a["V1"] - b["V1"]) / b["V1"]}
+    if "speed" in a and "speed" in b:
+        dif["speed"] = 100 * abs(a["speed"] - b["speed"]) / max(abs(b["speed"]), 1e-9)
+    if not all(np.isfinite(v) for v in dif.values()):
+        return False, {k: v for k, v in dif.items()}
+    return all(v <= tol_pct for v in dif.values()), {k: round(v, 5) for k, v in dif.items()}
+
+
+METRICAS_G5 = ("dfasor_max_pct", "dZ_rms_pct_rho3", "dZ_max_pct_rho3", "clasif_distinta_fuera_banda")
+
+
+def evaluar_comparacion(T: pd.DataFrame, esperadas: set, c: dict, dt_ok: bool, tiempos_nativos: bool) -> dict:
+    """Decides ONE comparison. Coverage by relay×loop SET (not by number of rows): duplicates and unexpected rows
+    invalidate it. A non-finite metric (including ΔV/ΔI without any evaluable channel) leaves the row incomplete; it is never
+    treated as zero. A failure in what was evaluated dominates. Without native times the result is limited to the exported
+    grid (it cannot pass the gate)."""
+    motivos = []
+    if T is None or not len(T):
+        return dict(estado_datos="incompleto", cumple=False, detalle="no rows")
+    for col in ("rele", "lazo", "evaluable", "pickup_ok") + METRICAS_G5:
+        if col not in T:
+            T = T.assign(**{col: np.nan})
+    claves = list(zip(T.rele, T.lazo))
+    dup = {k for k in claves if claves.count(k) > 1}
+    inesperadas = set(claves) - esperadas
+    M = T[list(METRICAS_G5)].apply(pd.to_numeric, errors="coerce")
+    finita = T.evaluable.fillna(False).astype(bool) & np.isfinite(M).all(axis=1) & T.pickup_ok.notna()
+    completas = {k for k, f in zip(claves, finita) if f}
+    faltan = esperadas - completas
+    E = T[finita]
+    Me = M[finita]
+    excede = ((Me.dfasor_max_pct > c["dfasor_max_pct"]) | (Me.dZ_rms_pct_rho3 > c["dZ_rms_max_pct"])
+              | (Me.dZ_max_pct_rho3 > c["dZ_max_max_pct"]) | (Me.clasif_distinta_fuera_banda > 0)
+              | ~E.pickup_ok.astype(bool))
+    falla_vista = bool(excede.any())
+    if dup:
+        motivos.append(f"duplicated relay×loop {sorted(dup)}")
+    if inesperadas:
+        motivos.append(f"unexpected relay×loop {sorted(inesperadas)}")
+    if faltan:
+        motivos.append(f"{len(esperadas) - len(faltan)}/{len(esperadas)} relay×loop with all metrics finite")
+    if not dt_ok:
+        motivos.append("dtemt not verified")
+    metr = dict(dfasor_max=float(Me.dfasor_max_pct.max()) if len(Me) else None,
+                dZ_rms_max=float(Me.dZ_rms_pct_rho3.max()) if len(Me) else None,
+                dZ_max_max=float(Me.dZ_max_pct_rho3.max()) if len(Me) else None,
+                clasif=int(Me.clasif_distinta_fuera_banda.sum()) if len(Me) else None,
+                pickup_ok=bool(E.pickup_ok.astype(bool).all()) if len(E) else None,
+                canales_excluidos_por_piso=",".join(sorted({x for v in T.get("canales_excluidos_por_piso",
+                                                                                  pd.Series(dtype=str)).fillna("")
+                                                            for x in str(v).split(",") if x})))
+    if dup or inesperadas:
+        return dict(estado_datos="invalido", cumple=False, detalle="; ".join(motivos), **metr)
+    if falla_vista:
+        return dict(estado_datos="ok", cumple=False, detalle="; ".join(motivos + ["failure in what was evaluated"]), **metr)
+    if faltan or not dt_ok:
+        return dict(estado_datos="incompleto", cumple=False, detalle="; ".join(motivos), **metr)
+    if not tiempos_nativos:
+        return dict(estado_datos="malla_exportada", cumple=True,
+                    detalle="meets the criteria on the exported grid; temporal evidence missing (native time or measured "
+                            "interpolation bound)", **metr)
+    return dict(estado_datos="ok", cumple=True, detalle="", **metr)
+
+
+def decidir_g5(comp: pd.DataFrame, c: dict):
+    """comp: one row per required comparison (id_comp, estado_datos, evaluated rows...).
+    estado_datos in {ok, falta, no_comparable}. A failed one -> FALLIDA; missing data -> PENDIENTE/PARCIAL."""
+    if comp.empty:
+        return "PENDIENTE", ["no required comparisons"]
+    prob = []
+    fall = comp[(comp.estado_datos == "ok") & ~comp.cumple.astype(bool)]
+    malla = comp[comp.estado_datos == "malla_exportada"]
+    falta = comp[~comp.estado_datos.isin(["ok", "malla_exportada"])]
+    if len(fall):
+        prob.append(f"{len(fall)} required comparisons do not meet the criteria: {list(fall.id_comp)}")
+    if len(falta):
+        prob.append(f"{len(falta)} required comparisons without data or not comparable: {list(falta.id_comp)}")
+    if len(fall):
+        return "FALLIDA", prob
+    if len(malla):
+        prob.append(f"{len(malla)} comparisons meet the criteria only on the exported grid (native times missing)")
+    if len(falta):
+        return ("PARCIAL" if comp.estado_datos.isin(["ok", "malla_exportada"]).any() else "PENDIENTE"), prob
+    if len(malla):
+        return "PARCIAL", prob
+    return "APROBADA", prob
+
+
+def cota_interpolacion(carpeta: Path, caso: str):
+    """maximum, over the V/I channels, of the interpolation bound measured by generate_validation_runs.py (last
+    record of the case in cota_interpolacion.jsonl); None if there is no record"""
+    f = Path(carpeta) / "cota_interpolacion.jsonl"
+    if not f.exists():
+        return None
+    val = None
+    for linea in f.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(linea)
+        except ValueError:
+            continue
+        if r.get("caso") == caso and r.get("cota_por_canal"):
+            v = [float(x) for x in r["cota_por_canal"].values()]
+            val = max(v) if all(np.isfinite(v)) else np.inf
+    return val
+
+
+def tiempos_efectivos_iguales(Da: pd.DataFrame, Db: pd.DataFrame, tol_s: float = 1e-9):
+    """(ok, detail): both runs must give their values at the SAME real instants (column t_efectivo_s),
+    row by row according to t_ciclos. Without the column in either of the two, there is no evidence."""
+    if "t_efectivo_s" not in Da or "t_efectivo_s" not in Db:
+        return False, "without t_efectivo_s"
+    a = Da[["t_ciclos", "t_efectivo_s"]].assign(k=np.round(Da.t_ciclos.to_numpy(float), 6))
+    b = Db[["t_ciclos", "t_efectivo_s"]].assign(k=np.round(Db.t_ciclos.to_numpy(float), 6))
+    m = a.merge(b, on="k", suffixes=("_a", "_b"))
+    if len(m) != len(a) or len(m) != len(b):
+        return False, f"different rows ({len(a)}/{len(b)}/{len(m)} common)"
+    d = np.abs(m.t_efectivo_s_a.to_numpy(float) - m.t_efectivo_s_b.to_numpy(float))
+    if not np.isfinite(d).all() or d.max() > tol_s:
+        return False, f"different instants (max {np.nanmax(d):.3g} s)"
+    return True, f"same instants (max {d.max():.1e} s)"
+
+
+def evidencia_temporal(tiene_nativo: bool, cota, es_referencia: bool, cota_max):
+    """(ok, label) of one side of the comparison (v1.7): native, or interpolated with measured bound <= cota_max. The
+    reference side (production step) must be native."""
+    if tiene_nativo:
+        return True, "nativo"
+    if es_referencia:
+        return False, "non-native reference"
+    if cota is None or cota_max is None:
+        return False, "interpolated without bound"
+    if not np.isfinite(cota) or cota > cota_max:
+        return False, f"interpolated with bound {cota:.3g} > {cota_max:g}"
+    return True, f"interpolated, bound {cota:.3g}"
+
+
+def comparaciones_centinela(cen: dict) -> list:
+    """Required comparisons in the production model: each case × each pair of steps (v1.6). Without 'pares'
+    (criteria <= v1.5) the first pair of 'pasos' with the production dt and /2 is used."""
+    pares = cen.get("pares") or [cen["pasos"][:2]]
+    dts = cen.get("dt_us") or {cen["pasos"][0]: 78.125, cen["pasos"][1]: 39.0625}
+    out = []
+    for caso in cen["casos"]:
+        for a, b in pares:
+            out.append(dict(id=f"centinela:{caso['id']}:{a}-{b}", a=f"campana_{a}", b=f"campana_{b}", caso=caso["id"],
+                            tipo=caso["tipo"], dt_a_us=caso.get("dt_a_us", dts[a]), dt_b_us=caso.get("dt_b_us", dts[b])))
+    return out
+
+
+def g5_convergencia(cfg: Config, crit: dict):
+    c = crit["G5_convergencia"]
+    ns = cargar_definiciones(cfg.codigo_rele)
+    carp = {k: Path(v.replace("<BASE_PF>", str(cfg.base_pf))) if v.startswith("<BASE_PF>") else cfg.dataset / v
+            for k, v in c["carpetas"].items()}
+    filas, comp = [], []
+    requeridas = list(c["comparaciones_requeridas"])
+    # campaign sentinels (required if they exist; otherwise they stay pending)
+    cc = cfg.dataset / c["centinelas"]["carpeta"]
+    requeridas += comparaciones_centinela(c["centinelas"])
+    for p in c["centinelas"]["pasos"]:
+        carp[f"campana_{p}"] = cc / p
+    for rq in requeridas:
+        ida = rq["id"]
+        Da = _leer_corrida(carp[rq["a"]], rq["caso"]) if carp.get(rq["a"]) and carp[rq["a"]].exists() else None
+        Db = _leer_corrida(carp[rq["b"]], rq["caso"]) if carp.get(rq["b"]) and carp[rq["b"]].exists() else None
+        if Da is None or Db is None:
+            comp.append(dict(id_comp=ida, estado_datos="falta", cumple=False, detalle="no files"))
+            continue
+        okp, dif = prefalla_comparable(ns, Da, Db, c["prefalla_tol_pct"])
+        if not okp:
+            comp.append(dict(id_comp=ida, estado_datos="no_comparable", cumple=False, detalle=json.dumps(dif)))
+            continue
+        # step actually executed (the folder name is not enough)
+        dts = {lado: dt_efectivo(carp[rq[lado]]) for lado in ("a", "b")}
+        esperado_us = {"a": rq.get("dt_a_us"), "b": rq.get("dt_b_us")}
+        dt_ok = all(dts[l] is not None and esperado_us[l] is not None and abs(dts[l] * 1e6 - esperado_us[l]) < 1e-3
+                    for l in ("a", "b"))
+        col_t = c.get("columna_tiempo_nativo", "t_nativo_s")
+        ref_paso = f"campana_{c['centinelas']['pasos'][0]}"
+        lados = {l: evidencia_temporal(col_t in D_, cota_interpolacion(carp[rq[l]], rq["caso"]), rq[l] == ref_paso,
+                                       c.get("cota_interp_max_rel"))
+                 for l, D_ in (("a", Da), ("b", Db))}
+        t_ok, t_det = tiempos_efectivos_iguales(Da, Db)
+        lados["t_efectivo"] = (t_ok, t_det)
+        nativos = all(ok for ok, _ in lados.values())
+        F_ = comparar_par(ns, Da, Db, rq["tipo"], c, rq.get("dt_a_us", 0) * 1e-6, c["reles"])
+        T = pd.DataFrame(F_).assign(id_comp=ida)
+        filas.append(T)
+        esperadas = {(r, l) for r in c["reles"] for l in ns["LAZOS"][rq["tipo"]]}
+        ev = evaluar_comparacion(T, esperadas, c, dt_ok, nativos)
+        ev["detalle"] = (ev["detalle"] + f" | pre-fault {json.dumps(dif)} | dt {dts} | time "
+                         f"{ {l: e for l, (_, e) in lados.items()} }").strip(" |")
+        comp.append(dict(id_comp=ida, **ev))
+    C = pd.DataFrame(comp)
+    T = pd.concat(filas) if filas else pd.DataFrame()
+    o1, o2 = cfg.salida / "G5_comparaciones.csv", cfg.salida / "G5_detalle_rele_lazo.csv"
+    C.to_csv(o1, index=False)
+    T.to_csv(o2, index=False)
+    estado, prob = decidir_g5(C, c)
+    return resultado("G5", "Convergence of the relay measurement with respect to the EMT step (T14.6/T23)", estado,
+                     "all required comparisons (anchor cases + sentinels) with comparable pre-fault (P, Q, |V1| and speed "
+                     "<= %g %%); phasor ΔV/ΔI <= %g %%; RMS ΔZ <= %g %% and max <= %g %% of the Z3 reach; same zone outside a "
+                     "band of %g %%; pickup <= 1 sample + solver step. Native waveform and v1.1 metric only diagnostic."
+                     % (c["prefalla_tol_pct"], c["dfasor_max_pct"], c["dZ_rms_max_pct"], c["dZ_max_max_pct"],
+                        c["banda_frontera_pct_alcance"]),
+                     dict(problemas=prob, comparaciones=C), [o1, o2],
+                     pob=poblacion(len(C), int(C.estado_datos.isin(["ok", "malla_exportada"]).sum()) if len(C) else 0,
+                                   int(((C.estado_datos == "ok") & C.cumple.astype(bool)).sum()) if len(C) else 0,
+                                   int(((C.estado_datos == "ok") & ~C.cumple.astype(bool)).sum()) if len(C) else 0,
+                                   int((~C.estado_datos.isin(["ok", "malla_exportada"])).sum()) if len(C) else 0,
+                                   int((C.estado_datos == "malla_exportada").sum()) if len(C) else 0),
+                     notas="Scope: geometry and pickup without direction, PSB or timers (declared). The historical waveform "
+                           "gate and the mode metrics (T14.4-5) are not evaluated here."), C
+
+
+# ============================================================================= G10
+def esperados_g10b(ns, idxs: dict) -> set:
+    """Expected location population from the INDEX: (network, file, window) of each line fault."""
+    esp = set()
+    for red, idx in idxs.items():
+        for _, r in idx.iterrows():
+            if r.get("clase") == "falla":
+                fl = ns["falla_de"](r.get("falla_linea_barra"), r.get("falla_pct"), r.get("falla_pct_desde"))
+                if fl and fl[0] == "lin":
+                    esp.add((red, r.archivo, "falla"))
+            # the initiator of F3 (class no_falla) and of F4 is also a line fault with a labelled location
+            if r.familia in ("F3_OSCILACION", "F4_FALLA_EN_OSC"):
+                fi = ns["falla_de_txt"](r.get("osc_inicio"))
+                if fi and fi[0] == "lin":
+                    esp.add((red, r.archivo, "falla_ini"))
+    return esp
+
+
+def decidir_g10(A: pd.DataFrame, B: pd.DataFrame, esp_b: set, c: dict, es_muestra: bool):
+    prob = []
+    ev_a = A[A.estado == "evaluado"] if len(A) else A
+    mal_a = ev_a[(pd.to_numeric(ev_a.residuo_frac, errors="coerce") > c["a_residuo_max_frac"])
+                 | (pd.to_numeric(ev_a.perdidas_frac, errors="coerce") < c["a_perdidas_min_frac"])
+                 | ~np.isfinite(pd.to_numeric(ev_a.residuo_frac, errors="coerce"))] if len(ev_a) else ev_a
+    if not len(ev_a):
+        prob.append("a: no evaluable terminals")
+    if len(mal_a):
+        prob.append(f"a: {len(mal_a)} line×case with residual or losses outside the criterion")
+    ev_b = B[B.estado == "evaluado"].copy() if len(B) else B
+    if len(ev_b):
+        ev_b["err_frac"] = pd.to_numeric(ev_b.err_frac, errors="coerce")
+    got = set(zip(ev_b.red, ev_b.archivo, ev_b.ventana)) if len(ev_b) else set()
+    dup = len(ev_b) - len(got) if len(ev_b) else 0
+    mal_b = ev_b[~(ev_b.err_frac <= c["b_tol_frac_linea"])] if len(ev_b) else ev_b
+    faltan = (esp_b - got) if not es_muestra else set()
+    inesp = got - esp_b
+    if dup or inesp:
+        prob.append(f"b: duplicates {dup}, unexpected {len(inesp)}")
+    if faltan:
+        prob.append(f"b: {len(faltan)} line faults without an evaluable location")
+    if len(mal_b):
+        prob.append(f"b: {len(mal_b)} locations outside {c['b_tol_frac_linea']:.0%} (max {mal_b.err_frac.max():.3f})")
+    if len(mal_a) or len(mal_b) or dup or inesp:
+        estado = "FALLIDA"
+    elif es_muestra:
+        estado = "MUESTRA"
+    else:
+        estado = "APROBADA" if not prob else "PARCIAL"
+    pob = poblacion(len(esp_b), len(got & esp_b), len(got & esp_b) - len(mal_b), len(mal_b) + len(mal_a), len(faltan),
+                    0)
+    return estado, prob, pob
+
+
+def g10_eventos_y_medida(cfg: Config, crit: dict, W: pd.DataFrame, idxs: dict):
+    c = crit["G10_eventos_y_medida"]
+    ns = cargar_definiciones(cfg.codigo_rele)
+    fa, fb, fd = [], [], []
+    for _, w in W.iterrows():
+        base = dict(red=w.red, archivo=w.archivo, id=w.id, variante=w.variante, viento=w.viento_n, familia=w.familia)
+        for col, dest in (("g10a", fa), ("g10b", fb), ("g10d", fd)):
+            v = w.get(col)
+            for x in (json.loads(v) if isinstance(v, str) and v else []):
+                dest.append(dict(base, **x))
+    A, B, Dd = pd.DataFrame(fa), pd.DataFrame(fb), pd.DataFrame(fd)
+    for D_, cols in ((A, ["estado", "residuo_frac", "perdidas_frac"]), (B, ["estado", "err_frac", "ventana"])):
+        for col in cols:
+            if col not in D_:
+                D_[col] = pd.Series(dtype=object)
+    sel = set(zip(W.red, W.archivo))
+    esp_b = {k for k in esperados_g10b(ns, idxs) if (k[0], k[1]) in sel or not cfg.es_muestra}
+    estado, prob, pob = decidir_g10(A, B, esp_b, c, cfg.es_muestra)
+    oa, ob, od = (cfg.salida / n for n in ("G10a_orientacion.csv", "G10b_localizacion.csv", "G10d_trafo.csv"))
+    A.to_csv(oa, index=False)
+    B.to_csv(ob, index=False)
+    Dd.to_csv(od, index=False)
+    res = dict(problemas=prob)
+    if len(A) and (A.estado == "evaluado").any():
+        e = A[A.estado == "evaluado"]
+        res["a_por_linea"] = (e.groupby("linea").agg(n=("residuo_frac", "size"),
+                                                    residuo_max=("residuo_frac", "max"),
+                                                    perdidas_min=("perdidas_frac", "min")).round(4)
+                              .reset_index().to_dict("records"))
+    if len(B) and (B.estado == "evaluado").any():
+        e = B[B.estado == "evaluado"].copy()
+        e["err_frac"] = pd.to_numeric(e.err_frac, errors="coerce")
+        res["b_por_linea_variante"] = (e.groupby(["linea", "variante"]).err_frac.agg(["size", "median", "max"])
+                                       .round(4).reset_index().to_dict("records"))
+    if len(Dd):
+        res["d_trafo"] = dict(casos=len(Dd), etiqueta_no_incluye_lazo_que_responde=int((~Dd.etiqueta_incluye_respuesta
+                                                                                       .astype(bool)).sum()),
+                              por_tipo=Dd.groupby(["rele", "tipo"]).etiqueta_incluye_respuesta.mean().round(3)
+                              .reset_index().to_dict("records"))
+    return resultado("G10", "Physical consistency of events and measurement (without using the loop selection)", estado,
+                     "a) pre-fault: |I_S+I_R-jB/2(V_S+V_R)| <= %g·max|I| and losses >= %g on each loaded line; "
+                     "b) two-ended location of EVERY line fault: |m_est - m| <= %g of the line; "
+                     "d) faults behind T WF: loops of the label versus loops that respond (informative)"
+                     % (c["a_residuo_max_frac"], c["a_perdidas_min_frac"], c["b_tol_frac_linea"]),
+                     res, [oa, ob, od], pob=pob,
+                     notas="a and b validate end to end line, location, channels and current direction without "
+                           "depending on LAZOS[tipo]; d indicates whether the label-based selection is adequate on the other side "
+                           "of the transformer.")
+
+
+# ============================================================================= G7 Bera reference
+# ============================================================================= G11 event re-simulation
+def esperados_g11(c: dict) -> set:
+    p = c["plan"]
+    out = {(f"F1_{u}_{t}_R0p01", v) for v in p["variantes"] for u in p["ubicaciones"] for t in p["tipos"]}
+    out |= {(f"F1_{u}_{t}_R0p01", "SIN_PARQUE") for u in p["sin_parque"]["ubicaciones"] for t in p["sin_parque"]["tipos"]}
+    return out
+
+
+def tipo_esperado_g11(c: dict, variante: str, caso: str, tipo: str) -> str:
+    loc = caso.split("_")[1]
+    if [variante, loc] in [list(x) for x in c["b_sin_corriente_esperada"]]:
+        return "sin_corriente"
+    return VU.tipo_comparable(tipo)
+
+
+def reproduccion_g11(A: pd.DataFrame, B: pd.DataFrame, requeridas=None):
+    """A = published waveform, B = re-simulated. Requires BOTH to have all the required channels (V/I of the relays),
+    finite, the same number of rows and the same t_ciclos grid; then, maximum of max|Δ|/max|x_A| over the common
+    columns. Returns (error, detail); error = inf if something is missing."""
+    if A is None or B is None:
+        return np.inf, "no file"
+    req = list(requeridas or [])
+    falt = [k for k in req if k not in A or k not in B]
+    if falt:
+        return np.inf, f"required channels missing: {falt[:6]}"
+    if "t_ciclos" not in A or "t_ciclos" not in B:
+        return np.inf, "t_ciclos missing"
+    if len(A) != len(B):
+        return np.inf, f"rows {len(A)} vs {len(B)}"
+    ta, tb = A.t_ciclos.to_numpy(float), B.t_ciclos.to_numpy(float)
+    if not (np.isfinite(ta).all() and np.isfinite(tb).all()) or np.abs(ta - tb).max() > 1e-6:
+        return np.inf, "different t_ciclos grids"
+    for k in req:
+        if not (np.isfinite(pd.to_numeric(A[k], errors="coerce")).all()
+                and np.isfinite(pd.to_numeric(B[k], errors="coerce")).all()):
+            return np.inf, f"non-finite values in {k}"
+    peor, col = 0.0, ""
+    for k in [x for x in A.columns if x in B.columns]:
+        a = pd.to_numeric(A[k], errors="coerce").to_numpy(float)
+        b = pd.to_numeric(B[k], errors="coerce").to_numpy(float)
+        na, nb = np.isnan(a), np.isnan(b)
+        if (na != nb).any():
+            return np.inf, f"different NaN in {k}"
+        if na.all():
+            continue
+        esc = max(float(np.nanmax(np.abs(a))), 1e-12)
+        d = float(np.nanmax(np.abs(a[~na] - b[~na]))) / esc
+        if d > peor:
+            peor, col = d, k
+    return peor, col
+
+
+def lazos_g11(ns, D: pd.DataFrame, rele: str, tipo: str, c: dict):
+    """(ok, detail): the smallest |Z| of LAZOS[tipo] <= (1+tol)·smallest of the six loops, in the window."""
+    nc = int(round(1 / np.median(np.diff(D.t_ciclos))))
+    z, *_ = ns["lazos_rele"](D, nc, rele, {})
+    t = D.t_ciclos.to_numpy(float)[::nc // ns["N_RELE"]]
+    w0, w1 = c["d_ventana_ciclos"]
+    m = (t >= w0) & (t < w1)
+    mag = {lz: float(np.nanmedian(np.abs(z[lz][m]))) for lz in z if np.isfinite(z[lz][m]).sum() >= 8}
+    etiqueta = ns["LAZOS"].get(tipo, [])
+    if not mag or not any(lz in mag for lz in etiqueta):
+        return None, "no evaluable loops"
+    zmin = min(mag.values())
+    zet = min(mag[lz] for lz in etiqueta if lz in mag)
+    lz_min = min(mag, key=mag.get)
+    sanos = [mag[lz] for lz in mag if lz not in etiqueta] if ns["normal"](tipo) != "abc" else []
+    razon = (min(sanos) / zet) if sanos and zet > 0 else np.nan     # informative: how far apart the healthy loops are
+    return bool(zet <= (1 + c["d_tol_rel"]) * zmin), (f"min {lz_min} {zmin:.2f} ohm; label {zet:.2f} ohm; "
+                                                      f"healthy/label {razon:.2f}")
+
+
+def decidir_g11(F: pd.DataFrame, esperados: set):
+    """F: one row per re-simulated case with a_ok, b_ok, c_ok, d_ok (True/False/None = not applicable or informative)."""
+    if F is None or not len(F):
+        return "PENDIENTE", ["no re-simulations (run generate_validation_runs.py, LOTE EVENTOS)"]
+    prob = []
+    claves = list(zip(F.caso, F.ctx))
+    dup = {k for k in claves if claves.count(k) > 1}
+    inesperadas = set(claves) - esperados
+    faltan = esperados - set(claves)
+    fallas = {}
+    for col in ("a_ok", "b_ok", "c_ok"):                 # d (loops) is diagnostic since v1.8
+        malas = F[F[col].map(lambda x: x is False or x == "False")]
+        if len(malas):
+            fallas[col] = [f"{a} {b}" for a, b in zip(malas.caso, malas.ctx)][:20]
+    if dup:
+        prob.append(f"repeated cases: {sorted(dup)[:10]}")
+    if inesperadas:
+        prob.append(f"unexpected cases: {sorted(inesperadas)[:10]}")
+    for col, lst in fallas.items():
+        prob.append(f"{col}: {len(lst)} cases do not meet the criterion (e.g. {lst[:5]})")
+    if faltan:
+        prob.append(f"{len(faltan)}/{len(esperados)} cases not re-simulated")
+    if fallas or dup or inesperadas:
+        return "FALLIDA", prob
+    if faltan:
+        return "PARCIAL", prob
+    return "APROBADA", prob
+
+
+def g11_resimulacion(cfg: Config, crit: dict):
+    c = crit["G11_resimulacion_eventos"]
+    carp = cfg.dataset / c["carpeta"]
+    idx = carp / "indice_eventos.csv"
+    esperados = esperados_g11(c)
+    criterio = ("(a) events read back = requested; (b) type observed by KCL = label (SIN_PARQUE loc1/loc2: "
+                "no current); (c) all required V/I channels present and finite in both, same grid, and reproduction max|Δ| <= %g·max|x| in the common columns; "
+                "(d, diagnostic) smallest |Z| of LAZOS[tipo] <= %g × smallest of the six loops in the relays of the "
+                "faulted line" % (c["c_repro_tol_rel"], 1 + c["d_tol_rel"]))
+    if not idx.exists():
+        estado, prob = decidir_g11(None, esperados)
+        return resultado("G11", "Event re-simulation (read-back, KCL, reproduction, loops)", estado, criterio,
+                         dict(problemas=prob), [], pob=poblacion(len(esperados), 0, 0, 0, len(esperados)))
+    ns = cargar_definiciones(cfg.codigo_rele)
+    I = pd.read_csv(idx, dtype=str, keep_default_na=False)
+    informativos = [tuple(x) for x in c["d_informativo"]]
+    c3_exentos = crit["G3_sanidad"].get("canales_exentos", {})
+    filas, lazos = [], []
+    for r in I.to_dict("records"):
+        f = dict(caso=r["id"], ctx=r["ctx"], variante=r["variante"], tipo=r["tipo_etiqueta"],
+                 tipo_observado=r["tipo_observado"])
+        try:
+            ev = json.loads(r["eventos_leidos"])
+            mal = VU.comparar_evento(ev["esperado"], ev["falla"], ev["despeje"], ev.get("ruta_objeto"))
+        except Exception as e:
+            mal = [f"unreadable record: {e!r}"]
+        f["a_ok"], f["a_detalle"] = not mal, "; ".join(mal)
+        f["tipo_esperado"] = tipo_esperado_g11(c, r["variante"], r["id"], r["tipo_etiqueta"])
+        f["b_ok"] = VU.tipo_comparable(r["tipo_observado"]) == f["tipo_esperado"]
+        nuevo = carp / r["archivo"].replace("\\", "/")
+        publ = cfg.redes["BASE"] / r["archivo"].replace("\\", "/")
+        B = pd.read_csv(nuevo) if nuevo.exists() else None
+        A = pd.read_csv(publ) if publ.exists() else None
+        req = canales_requeridos(ns, r["variante"], c3_exentos)
+        f["c_dif_max_rel"], f["c_columna"] = reproduccion_g11(A, B, req)
+        f["c_ok"] = bool(np.isfinite(f["c_dif_max_rel"]) and f["c_dif_max_rel"] <= c["c_repro_tol_rel"])
+        loc = r["id"].split("_")[1]
+        d_req = []
+        for rele in c["d_reles_por_ubicacion"].get(loc, []):
+            if B is None:
+                d_req.append(False)
+                continue
+            ok, det = lazos_g11(ns, B, rele, r["tipo_etiqueta"], c)
+            info = (r["variante"], rele) in informativos
+            lazos.append(dict(caso=r["id"], ctx=r["ctx"], rele=rele, ok=ok, informativo=info, detalle=det))
+            if not info:
+                d_req.append(ok if ok is not None else False)
+        f["d_ok"] = all(d_req) if d_req else None
+        filas.append(f)
+    F = pd.DataFrame(filas)
+    L = pd.DataFrame(lazos)
+    estado, prob = decidir_g11(F, esperados)
+    o1, o2 = cfg.salida / "G11_resimulacion.csv", cfg.salida / "G11_lazos.csv"
+    F.to_csv(o1, index=False)
+    L.to_csv(o2, index=False)
+    malos = int((~F[["a_ok", "b_ok", "c_ok"]].all(axis=1)).sum())
+    res = dict(problemas=prob, casos=len(F), reproduccion_max_rel=float(np.nanmax(F.c_dif_max_rel)) if len(F) else None,
+               tipos_observados=F.groupby(["tipo", "tipo_observado"]).size().rename("casos").reset_index()
+               if len(F) else None,
+               lazos_diagnostico=L.groupby("ok", dropna=False).size().to_dict() if len(L) else {})
+    return resultado("G11", "Event re-simulation (read-back, KCL, reproduction, loops)", estado, criterio, res,
+                     [o1, o2], pob=poblacion(len(esperados), len(F), len(F) - malos, malos,
+                                             len(esperados - set(zip(F.caso, F.ctx)))),
+                     notas="Faults behind T WF: loops only informative (see G10d). The reproduction compares against the "
+                           "published waveform of 14-Oct (same campaign, same generator)."), F
+
+
+def g7_bera(cfg: Config, crit: dict):
+    c = crit["G7_referencia_bera"]
+    ip = cfg.base_pf / "piloto_ninebus" / "indice_piloto.csv"
+    res, evid = {}, []
+    if ip.exists():
+        I = pd.read_csv(ip).drop_duplicates("id", keep="last")
+        cols = [x for x in ("err_I1_pct", "err_I2_pct", "err_I0_pct", "err_pico_pct") if x in I]
+        if cols:
+            I = I[I[cols[0]].notna()]
+            res["pares_con_error"] = len(I)
+            res["error_por_viento"] = aplanar(I.groupby("viento_ms")[cols].agg(["mean", "median"]).round(1)
+                                              .reset_index()).to_dict("records")
+        evid.append(ip)
+    else:
+        res["indice_piloto"] = f"does not exist: {ip}"
+    res["cifras_paper"] = c["cifras_paper"]
+    return resultado("G7", "Contrast with the published reference (Bera)", "INFORMATIVA" if ip.exists() else "PENDIENTE",
+                     "report error per wind speed together with the correlations; it is not independent validation", res, evid)
+
+
+# ============================================================================= G8 reproducibility
+def decidir_g8(r: dict, c: dict):
+    prob = []
+    if r["fuentes_total"] < c["fuentes_min"] or r["fuentes_iguales"] != r["fuentes_total"]:
+        prob.append(f"sources {r['fuentes_iguales']}/{r['fuentes_total']} (minimum {c['fuentes_min']})")
+    if r["tests_ejecutados"] < c["tests_min"] or not r["tests_ok"]:
+        prob.append(f"tests {r['tests_ejecutados']} (minimum {c['tests_min']}), ok={r['tests_ok']}")
+    if r["reproceso"] == "omitido":
+        prob.append("reprocessing skipped")
+    elif r["reproceso"] != "identico":
+        prob.append(f"reprocessing: {r['reproceso']}")
+    if r["paquete_faltantes"] or r["paquete_distintos"]:
+        prob.append(f"package: missing {r['paquete_faltantes']}, different {r['paquete_distintos']}")
+    if not prob:
+        return "APROBADA", prob
+    graves = [p for p in prob if not p.startswith("reprocessing skipped") and not p.startswith("package")]
+    return ("FALLIDA" if graves else ("PENDIENTE" if r["reproceso"] == "omitido" else "PARCIAL")), prob
+
+
+def mapa_traduccion(cfg: Config) -> dict:
+    """Files translated for the public (English) repository: {original_name: entry} from
+    provenance/translation_map.json. Each entry links the original file (name, sha256) with its English version
+    (path, sha256); the translation changed only comments, docstrings, messages and file names (the syntax trees
+    are identical once string constants are blanked, see tools/check_translation.py)."""
+    p = cfg.repo / "provenance" / "translation_map.json"
+    if not p.exists():
+        return {}
+    return {e["original_name"]: e for e in json.loads(p.read_text(encoding="utf-8")).get("files", [])}
+
+
+def fuente_equivalente(p: Path, h: str, mapa: dict, repo: Path) -> bool:
+    """True if p has sha256 h, or if p is a translated file whose English version (next to p, or in the repository)
+    is the recorded translation of the file with sha256 h (LF or CRLF line endings)."""
+    if p.exists() and sha256(p) == h:
+        return True
+    e = mapa.get(p.name)
+    if not e or e["original_sha256"] != h:
+        return False
+    for q in (p.with_name(Path(e["english_path"]).name), repo / e["english_path"]):
+        if q.exists() and sha256(q) in (e["english_sha256"], e.get("english_sha256_crlf")):
+            return True
+    return False
+
+
+def huellas_canonicas(hs: dict, mapa: dict) -> list:
+    """sha256 values of a manifest with English versions mapped back to their originals (order-free)."""
+    a_original = {}
+    for e in mapa.values():
+        for k in ("english_sha256", "english_sha256_crlf"):
+            if e.get(k):
+                a_original[e[k]] = e["original_sha256"]
+    return sorted(a_original.get(h, h) for h in (hs or {}).values())
+
+
+def g8_reproducibilidad(cfg: Config, crit: dict, ejecutar_reproceso: bool = True):
+    c = crit["G8_reproducibilidad"]
+    integral = cfg.dataset / c["integral"]
+    man = json.loads((integral / "manifiesto.json").read_text(encoding="utf-8"))
+    r = dict(fuentes_total=len(man.get("source_sha256", {})), fuentes_iguales=0, tests_ejecutados=0, tests_ok=False,
+             reproceso="omitido", paquete_faltantes=[], paquete_distintos=[])
+    mapa = mapa_traduccion(cfg)
+    for s, h in man.get("source_sha256", {}).items():
+        r["fuentes_iguales"] += int(fuente_equivalente(Path(s), h, mapa, cfg.repo))
+    vr = cfg.repo / "relay_validation"
+    env = dict(os.environ, NO_COLOR="1", PYTHON_COLORS="0")
+    pr = subprocess.run([sys.executable, "-m", "unittest", "discover", "-v"], cwd=vr, capture_output=True, text=True,
+                        env=env)
+    (cfg.salida / "G8_unittest.txt").write_text(pr.stdout + "\n" + pr.stderr, encoding="utf-8")
+    err = re.sub(r"\x1b\[[0-9;]*m", "", pr.stderr).replace("\r", "")
+    m = re.search(r"Ran (\d+) test", err)
+    r["tests_ejecutados"] = int(m.group(1)) if m else 0
+    r["tests_ok"] = pr.returncode == 0 and bool(re.search(r"^OK\b", err, re.M))
+    diffs = {}
+    if ejecutar_reproceso:
+        dest = cfg.salida / "G8_reproceso"            # always new (exclusive output)
+        pr = subprocess.run([sys.executable, str(vr / "reprocess.py"), "--base", str(cfg.base_pf), "--out", str(dest),
+                             "--limit", str(c["casos_por_red"])], cwd=vr, capture_output=True, text=True, env=env)
+        (cfg.salida / "G8_reproceso_log.txt").write_text(pr.stdout + "\n" + pr.stderr, encoding="utf-8")
+        mn = json.loads((dest / "manifiesto.json").read_text()) if (dest / "manifiesto.json").exists() else {}
+        if pr.returncode != 0 or mn.get("status") != "complete":
+            r["reproceso"] = "failed or incomplete"
+        elif huellas_canonicas(mn.get("source_sha256"), mapa) != huellas_canonicas(man.get("source_sha256"), mapa):
+            r["reproceso"] = "code different from the integral manifest"
+        else:
+            N = pd.read_csv(dest / "elementos.csv.gz")
+            claves = ["red", "archivo", "rele", "window_id", "mode", "zone"]
+            arch = set(zip(N.red, N.archivo))
+            O = pd.concat([ch[[(a, b) in arch for a, b in zip(ch.red, ch.archivo)]]
+                           for ch in pd.read_csv(integral / "elementos.csv.gz", chunksize=500_000)])
+            M = N.merge(O, on=claves, suffixes=("_n", "_o"), how="outer", indicator=True)
+            for col in [x for x in N.columns if x not in claves]:
+                d = diferencias_columna(M[col + "_n"], M[col + "_o"], c["tol_numerica"])
+                if int(d.sum()):
+                    diffs[col] = int(d.sum())
+            sinp = int((M._merge != "both").sum())
+            r["reproceso"] = "identico" if (not diffs and not sinp and len(N)) else f"differs ({sinp} without pair, {diffs})"
+            r["filas_reproducidas"] = len(N)
+    # package: repo (to be published) versus active, in both directions
+    for rel_repo, activo in c["paquete"].items():
+        p, q = cfg.repo / rel_repo, Path(activo.replace("<BASE_PF>", str(cfg.base_pf))
+                                         .replace("<REPO>", str(cfg.repo)))
+        if not p.exists() or not q.exists():
+            r["paquete_faltantes"].append(rel_repo)
+        elif sha256(p) != sha256(q):
+            r["paquete_distintos"].append(rel_repo)
+    for p in sorted((cfg.repo / "pipeline").glob("*.py")):
+        if not (cfg.base_pf / p.name).exists():
+            r["paquete_faltantes"].append(f"active copy of pipeline/{p.name}")
+        elif sha256(p) != sha256(cfg.base_pf / p.name) and f"pipeline/{p.name}" not in r["paquete_distintos"]:
+            r["paquete_distintos"].append(f"pipeline/{p.name}")
+    estado, prob = decidir_g8(r, c)
+    return resultado("G8", "Reproducibility of the processing and package to be published", estado,
+                     "sources >= %d and equal to the manifest; >= %d tests OK; new reprocessing of %d cases/network identical "
+                     "to the integral one; package (repo) = active in both directions" % (c["fuentes_min"], c["tests_min"],
+                                                                               c["casos_por_red"]),
+                     dict(problemas=prob, detalle=r), [cfg.salida / "G8_unittest.txt"],
+                     notas="Reproducing the historical code does not prove that its logic is physically correct (H02).")
+
+
+# ============================================================================= G9
+def g9_revision(cfg: Config, crit: dict):
+    c = crit["G9_revision_independiente"]
+    acta = Path(c["acta"]) if c.get("acta") else None
+    if acta and not acta.is_absolute():
+        acta = cfg.dataset / acta
+    completo = all(c.get(k) for k in ("revisor", "fecha", "resultado")) and acta is not None and acta.is_file()
+    estado = ("APROBADA" if c.get("resultado") == "conforme" else "FALLIDA") if completo else "PENDIENTE"
+    res = dict(c, acta_sha256=sha256(acta) if acta and acta.is_file() else None)
+    return resultado("G9", "Independent review", estado,
+                     "review record (file) by a person who did not generate the data, running the frozen package; "
+                     "reviewer, date and result declared", res, [acta] if acta else [])
+
+
+# ============================================================================= informative
+def etiquetas_derivadas(cfg: Config, idxs: dict):
+    filas = []
+    for red, idx in idxs.items():
+        f7 = idx[idx.familia == "F7_FALLA_EN_ESTRES"]
+        if len(f7):
+            off = (pd.to_numeric(f7.t_falla2_s, errors="coerce") - pd.to_numeric(f7.t_evento_s, errors="coerce")) * F0
+            filas.append(dict(red=red, casos_F7=len(f7), inicio_min_ciclos=round(float(off.min()), 2),
+                              inicio_max_ciclos=round(float(off.max()), 2), fuera_ventana_WST=int((off >= 7).sum())))
+    return resultado("INF", "Derived labels (WST of F7, H01)", "INFORMATIVA",
+                     "the WST window (-1 to +7 cycles) must contain the labelled fault",
+                     dict(F7=filas, decision="do not publish WST features/labels; do not use the current WST accuracy"))
+
+
+# ============================================================================= emitter
+def decidir_global(puertas: list, es_muestra: bool, huellas_ok: bool):
+    est = {}
+    for g in puertas:
+        est.setdefault(g["puerta"], []).append(g["estado"])
+    motivos = []
+    rep = [k for k, v in est.items() if len(v) > 1]
+    faltan = [p for p in PUERTAS_OBLIGATORIAS if p not in est]
+    if rep:
+        motivos.append(f"repeated gates {rep}")
+    if faltan:
+        motivos.append(f"mandatory gates missing {faltan}")
+    if not huellas_ok:
+        motivos.append("code, criteria or indices changed during the run")
+    if es_muestra:
+        motivos.append("run in sample mode")
+    ests = {p: v[-1] for p, v in est.items()}
+    if any(v in ("ERROR",) for v in ests.values()):
+        motivos.append("gates with ERROR")
+    raros = {p: v for p, v in ests.items() if v not in ESTADOS_VALIDOS}
+    if raros:
+        motivos.append(f"unknown states {raros}")
+    if es_muestra or rep or not huellas_ok or raros or any(v == "ERROR" for v in ests.values()):
+        return "NO_CERTIFICADO", motivos
+    if any(v == "FALLIDA" for v in ests.values()):
+        motivos.append("FAILED gates: " + ", ".join(p for p, v in ests.items() if v == "FALLIDA"))
+        return "NO_CONFORME", motivos
+    pend = [p for p in PUERTAS_OBLIGATORIAS if ests.get(p) not in CIERRE_PERMITIDO.get(p, ("APROBADA",))]
+    if faltan or pend:
+        motivos.append("gates not closed: " + ", ".join(pend))
+        return "INCOMPLETO", motivos
+    return "CONFORME_PARA_ALCANCE", motivos
+
+
+def escribir_informe(cfg: Config, crit: dict, puertas: list, extra: dict | None = None):
+    h_fin = huellas_entorno(cfg)
+    huellas_ok = h_fin == cfg.huellas_inicio
+    estado, motivos = decidir_global(puertas, cfg.es_muestra, huellas_ok)
+    doc = json_seguro(dict(version_modulo=VERSION, fecha=time.strftime("%Y-%m-%d %H:%M:%S"), estado_global=estado,
+                           motivos=motivos, alcance=ALCANCE, muestra_por_familia=cfg.muestra_por_familia,
+                           python=sys.version, numpy=np.__version__, pandas=pd.__version__,
+                           criterios_sha256=crit["_sha256"], huellas_inicio=cfg.huellas_inicio, huellas_fin=h_fin,
+                           puertas=puertas, extra=extra or {}))
+    evid = {}
+    for g in puertas:
+        for e in g["evidencia"]:
+            p = Path(e)
+            if p.is_file():
+                evid[str(p)] = sha256(p)
+    doc["evidencia_sha256"] = evid
+    jf = cfg.salida / "informe_verificacion.json"
+    jf.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    titulo = ("Computational verification certificate (declared scope)" if estado == "CONFORME_PARA_ALCANCE"
+              else "Verification report — it is NOT a certificate")
+    L = [f"# {titulo}", "", f"**Global state: {estado}**", ""] + [f"- {m}" for m in motivos] + [
+        "", f"Scope: {ALCANCE}", "",
+        f"Date {doc['fecha']} · module v{VERSION} · criteria `{crit['_sha256'][:16]}…` · "
+        f"sample={cfg.muestra_por_familia}", "",
+        "| Gate | Title | State | Expected | Evaluated | Passed | Failed | Not avail. | Master plan |",
+        "|---|---|---|---:|---:|---:|---:|---:|---|"]
+    for g in puertas:
+        p = g["poblacion"]
+        L.append(f"| {g['puerta']} | {g['titulo']} | **{g['estado']}** | {p.get('esperados')} | {p.get('evaluados')} | "
+                 f"{p.get('aprobados')} | {p.get('fallidos')} | {p.get('no_disponibles')} | {g.get('plan_maestro', '')} |")
+    L += ["", "Details, criteria and fingerprints in `informe_verificacion.json`."]
+    mf = cfg.salida / "informe_verificacion.md"
+    mf.write_text("\n".join(L), encoding="utf-8")
+    return estado, jf, mf

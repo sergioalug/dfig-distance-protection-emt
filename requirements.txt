@@ -1,12 +1,10 @@
-# Python normal (analisis, notebook). Los scripts "py -3.9" usan el Python 3.9 de PowerFactory 2021 SP2
-# y su modulo powerfactory, que no se instala con pip.
+# Plain Python (analysis, verification, notebooks), Python >= 3.10.
+# The "py -3.9" scripts use the Python 3.9 of PowerFactory 2021 SP2 and its powerfactory module, which is not
+# installed with pip.
 numpy
 pandas
-matplotlib
 scipy
+matplotlib
 jupyter
 nbformat
-# seccion 14 del notebook (EMD, WST y separabilidad)
-EMD-signal
-kymatio
-scikit-learn
+nbconvert

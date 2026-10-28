@@ -17,6 +17,14 @@ def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def sha_candidatos(p):
+    b = p.read_bytes()
+    h_raw = hashlib.sha256(b).hexdigest()
+    h_lf = hashlib.sha256(b.replace(b"\r\n", b"\n")).hexdigest()
+    h_crlf = hashlib.sha256(b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()
+    return {h_raw, h_lf, h_crlf}
+
+
 def versiones():
     crit = json.loads((AQUI / "verification_criteria.json").read_text(encoding="utf-8"))["version"]
     v = {}
@@ -33,7 +41,11 @@ def comprobar():
     if not f.exists():
         return False, ["there is no PACKAGE_MANIFEST.json"]
     m = json.loads(f.read_text(encoding="utf-8"))
-    dif = [k for k, h in m["archivos"].items() if not (AQUI / k).exists() or sha(AQUI / k) != h]
+    dif = []
+    for k, h in m["archivos"].items():
+        p = AQUI / k
+        if not p.exists() or (h not in sha_candidatos(p)):
+            dif.append(k)
     return not dif, dif
 
 

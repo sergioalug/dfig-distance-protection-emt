@@ -40,3 +40,26 @@ Other scope limits:
 - The Zone-3 backup population depends on the backup obligation: faults two lines away never enter Zone 3 with
   either source, faults on line 4-9 beyond the series capacitor rarely do, and the adjacent line 8-9 is the case
   discussed in the paper.
+
+## Findings of the dataset verification (v1.1.1 run, 28 Oct 2026)
+
+The pre-registered gates in `verification/` fail whenever at least one case is outside the criterion. The failed gates
+and their causes are listed below.
+
+- **G3, 60 of 7006 records.** These are no-farm cases with the fault at loc1/loc2, on the farm side of line 2'-9. Without
+  the farm these faults carry no current, so the label describes an event with no effect. This is a design defect:
+  the cases must be excluded or relabelled before data-driven use. G11 confirms the absence of current by KCL.
+- **G4a, 16 of 240 cases at DR2'9, with errors up to 49 %.** All occur in DFIG operation with the crowbar (9 and 11 m/s).
+  The 50 Hz DFT meets the rotor-speed current, as in item 1. Grid-fed terminals stay within 1.99 %.
+- **G4b, 5 of 84 infeed cases, with errors up to 5.9 %.** All are synchronous-equivalent F2 faults. The error grows
+  with time because of frequency drift during the 1.2 s fault, as in item 4.
+- **G5, convergence with respect to the EMT step.** The apparent impedance at the farm-line relays (DR2'9, R9-2') with
+  the DFIG is not converged to 1 % at the production step, nor between /2 and /4. The differences reach 5.6 % of the
+  Zone-3 reach. Zone decisions and pickup are the same in all comparisons, and the synchronous equivalent converges.
+  The sensitivity comes from the DFIG model: control, crowbar and threshold detection.
+- **G10b, 23 of 7378 fault locations above 3 %, with a maximum of 7.1 %.** The two-ended estimator does not fit two
+  regimes:
+  - 14 cases are faults during swings in the weak grid with the synchronous equivalent, at off-nominal frequency;
+  - 9 cases are F2 faults on line 4-9 with R_f of 10 and 50 Ω, where the line shunt is neglected.
+
+  None of these errors is of the size a labelling error would produce.

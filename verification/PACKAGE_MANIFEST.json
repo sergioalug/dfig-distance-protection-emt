@@ -1,16 +1,16 @@
 {
  "version": "2.0",
  "version_generador_validacion": "2.0",
- "date": "2026-10-28 07:18",
+ "date": "2026-10-28 07:56",
  "archivos": {
   "checks.py": "0a384ea898d66c0158af3c47ae1ae298a886211e4b170a4029e99ac3bbd08279",
   "validation_utils.py": "4e056a509d503b525558409347205d1b0c1748bf03ceecff2d70f60a0cf7f672",
   "test_checks.py": "e0fe1254c3aa3d0f9447749bb1c965843a58df6471fefcc849ff24579e69f7b0",
   "verification_criteria.json": "8db7ea1e5db8f358f07d68a702ba835304690978be9dfef991d5249315ad9b81",
   "build_notebook.py": "28fba07d7663fc0820174d907c21befb53caf67b54fa39051bceb70998a0e21b",
-  "Verification_Dataset_NineBus.ipynb": "a1cfd085934e053133df10324698677814bd33b9813cb93c5b7c8aadc88dc31e",
+  "Verification_Dataset_NineBus.ipynb": "e1ddc77c2bdf41db2161bf416b2b70d60199134bb094391666c48fb5398ee56f",
   "generate_validation_runs.py": "2f815c2b6471109260016536b3806226efeadbeb96ca2c600a6c9d28b3a29051",
-  "package_manifest.py": "f2b33b9b618f2990c27ad3d61f4c431e557891f453b99fd5cce81283d3654f4b",
+  "package_manifest.py": "fdec1beab3b8a2771dacdd7c29036aaa3bbc8176fe828df0992a56bc9f626815",
   "analyze_fine_convergence.py": "b7c14a6465e17850e928ad3dbf79707296b45adc2d518cf5c18811a0b73e5fd2",
   "README.md": "df5f379c23d3f92f0b025b3be434fd425ee2d036e338fef6ff25c0011eb432c3"
  }

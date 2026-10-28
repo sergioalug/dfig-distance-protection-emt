@@ -4,7 +4,7 @@ reference_relay.py      (standard Python: numpy, pandas, matplotlib; scipy if av
 
 R-X trajectories and zones of the distance relays for the 400 cases of the
 reference pilot (generate_reference_pilot.py). Does NOT use PowerFactory: reads the
-CSV files in piloto_ninebus\\ and writes results to rx_piloto\\. Everything stays on your PC.
+CSV files in reference_pilot\\ and writes results to relay_results_pilot\\. Everything stays on your PC.
 
 RELAYS
 ------
@@ -52,24 +52,27 @@ DECISION
   Bus 9) -> Z2 or Z3, never Z1 ; loc 1, 2, 3 (behind the relay) -> none.
   Z1 at loc 6-8 = OVERREACH (what Ber23 shows in its Fig. 3).
 
-OUTPUTS (folder rx_piloto next to the script)
+OUTPUTS (folder relay_results_pilot next to the script)
   rx_piloto_resumen.csv : per case and relay: zone, element, entry time, verdict
-  rx_piloto.txt         : tables by location and fault type
+  relay_results_pilot.txt         : tables by location and fault type
   fig_rx_loc7.png       : as Fig. 3 of Ber23 (loc 7, 11 m/s, YD, k = 0)
   fig_rx_<location>.png : AG and BC of DR2'9 for 1F-G and 3F at each location
 
 HOW TO RUN
   python reference_relay.py      (from PowerFactory's Python\\3.9 folder,
-  where piloto_ninebus\\ is, or change CARPETA below)
+  where reference_pilot\\ is, or change CARPETA below)
 """
 import os, io, sys, math
 import numpy as np
 import pandas as pd
+import labels
 
-CARPETA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "piloto_ninebus")
+AQUI = os.path.dirname(os.path.abspath(__file__))
+_pilot_cand = labels.find(AQUI, "reference_pilot", "piloto_ninebus")
+CARPETA = str(_pilot_cand)
 if not os.path.isdir(CARPETA):
-    CARPETA = r"D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9\piloto_ninebus"
-SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rx_piloto")
+    CARPETA = r"D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9\reference_pilot"
+SALIDA = os.path.join(AQUI, "relay_results_pilot")
 
 F = 50.0
 N_DATOS = 128                  # samples/cycle of the CSV files
@@ -244,17 +247,17 @@ def esperado(rele, loc):
 
 def veredicto(rele, loc, zona):
     if rele != "DR2'9":
-        return "ve Z%d" % zona if zona else "no ve"
+        return "sees Z%d" % zona if zona else "does not see"
     if loc in (1, 2, 3):
-        return "OK" if zona == 0 else "DISPARO INVERSO (Z%d)" % zona
+        return "OK" if zona == 0 else "REVERSE TRIP (Z%d)" % zona
     if loc in (4, 5):
-        return "OK" if zona == 1 else ("SUBALCANCE (Z%d)" % zona if zona else "NO VE LA FALLA")
-    return "SOBREALCANCE Z1" if zona == 1 else ("OK" if zona else "no ve (externa)")
+        return "OK" if zona == 1 else ("UNDERREACH (Z%d)" % zona if zona else "DOES NOT SEE THE FAULT")
+    return "OVERREACH Z1" if zona == 1 else ("OK" if zona else "does not see (external)")
 
 
 # ---------------------------------------------------------------- principal
 os.makedirs(SALIDA, exist_ok=True)
-_f = io.open(os.path.join(SALIDA, "rx_piloto.txt"), "w", encoding="utf-8")
+_f = io.open(os.path.join(SALIDA, "relay_results_pilot.txt"), "w", encoding="utf-8")
 
 
 def P(s=""):
@@ -262,7 +265,10 @@ def P(s=""):
     _f.write(s + "\n")
 
 
-idx = pd.read_csv(os.path.join(CARPETA, "indice_piloto.csv")).drop_duplicates("id", keep="last")
+F_PILOT = labels.find(CARPETA, "pilot_index.csv", "indice_piloto.csv")
+idx = pd.read_csv(F_PILOT)
+id_col = "case_id" if "case_id" in idx.columns else ("id" if "id" in idx.columns else idx.columns[0])
+idx = idx.drop_duplicates(id_col, keep="last")
 P("PILOT R-X: %d cases in the index ; folder %s" % (len(idx), CARPETA))
 P("filter: %s ; relay at %d samples/cycle ; zone entry after %d consecutive samples" % (FILTRO, N_RELE, N_CONS))
 POLYS = {r: zonas(v[2], v[3]) for r, v in RELES.items()}
@@ -271,31 +277,44 @@ for r, p in POLYS.items():
                                                                      p[3][1:3, 1].max()))
 filas, trayectorias = [], {}
 for n, r in idx.iterrows():
-    ruta = os.path.join(CARPETA, r["csv"])
+    csv_file = r.get("file", r.get("csv", ""))
+    ruta = os.path.join(CARPETA, csv_file)
     if not os.path.isfile(ruta):
         continue
     D = pd.read_csv(ruta)
-    t_rel = D["t_ciclos"].values[::DEC]
+    t_col = labels.waveform_time_column(D)
+    t_rel = D[t_col].values[::DEC]
     k_f = int(np.argmax(t_rel >= 0))
+    cid = r.get("case_id", r.get("id"))
+    loc = r.get("location", r.get("ubicacion"))
+    ftype = r.get("fault_type", r.get("tipo"))
+    k_val = r.get("inception_index", r.get("k"))
     for rele, (pv, pi, lin, ady) in RELES.items():
         z, adelante = impedancias(D, pv, pi, lin, k_f)
-        propios = LAZOS[r["tipo"]]
+        propios = LAZOS[ftype]
         zona, el, t_ent = primera_zona({e: z[e] for e in propios}, adelante, POLYS[rele], t_rel)
         zc, elc, tc = primera_zona(z, adelante, POLYS[rele], t_rel)
         # after clearing (6 to 7.8 cycles): the marks of Fig. 3 of Ber23 (t = 11.115 to
         # 11.14 s with the fault from 11.0 to 11.1 s) fall in this interval
         zd, eld, td = primera_zona({e: z[e] for e in propios}, adelante, POLYS[rele], t_rel,
                                    (CICLOS_FALLA, t_rel[-1] + 1))
-        filas.append({"id": r["id"], "ubicacion": r["ubicacion"], "tipo": r["tipo"], "k": r["k"], "rele": rele,
-                      "zona": zona, "elemento": el, "t_entrada_ms": round(t_ent, 1) if zona else "",
-                      "zona_cualquier_lazo": zc, "lazo_cualquiera": elc,
-                      "zona_tras_despeje": zd, "lazo_tras_despeje": eld,
-                      "esperado": esperado(rele, r["ubicacion"]), "veredicto": veredicto(rele, r["ubicacion"], zona)})
-        if rele == "DR2'9" and r["k"] == 0:
-            trayectorias[(r["ubicacion"], r["tipo"])] = (t_rel, z)
+        filas.append({"case_id": cid, "location": loc, "fault_type": ftype, "inception_index": k_val, "relay": rele,
+                      "zone": zona, "element": el, "t_entry_ms": round(t_ent, 1) if zona else "",
+                      "zone_any_loop": zc, "loop_any": elc,
+                      "zone_after_clearing": zd, "loop_after_clearing": eld,
+                      "expected": esperado(rele, loc), "verdict": veredicto(rele, loc, zona)})
+        if rele == "DR2'9" and (k_val == 0 or k_val == "0"):
+            trayectorias[(loc, ftype)] = (t_rel, z)
     if (n + 1) % 50 == 0:
         print("  %d cases..." % (n + 1))
 R = pd.DataFrame(filas)
+for o_k, n_k in [("id", "case_id"), ("ubicacion", "location"), ("tipo", "fault_type"),
+                 ("k", "inception_index"), ("rele", "relay"), ("zona", "zone"),
+                 ("elemento", "element"), ("veredicto", "verdict")]:
+    if n_k in R.columns and o_k not in R.columns:
+        R[o_k] = R[n_k]
+    elif o_k in R.columns and n_k not in R.columns:
+        R[n_k] = R[o_k]
 R.to_csv(os.path.join(SALIDA, "rx_piloto_resumen.csv"), index=False)
 grupo = {"ag": "1F-T", "bg": "1F-T", "cg": "1F-T", "ab": "2F", "bc": "2F", "ac": "2F",
          "abg": "2F-T", "bcg": "2F-T", "acg": "2F-T", "abcg": "3F"}

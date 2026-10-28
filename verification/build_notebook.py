@@ -88,25 +88,37 @@ Requires G1 (its hashes form the cache key) and G2 (population).
 """)
 code(r"""
 if T1 is None or IDX is None:
-    W = None; print("G1 or G2 in ERROR: waveforms are not read; G3/G4/G6 will be ERROR")
+    W, EVID, INFO_CACHE = None, None, {}
+    print("G1 or G2 in ERROR: waveforms are not read; G3/G4/G6 will be ERROR")
 else:
     W, EVID, INFO_CACHE = P.recorrer_ondas(cfg, crit, IDX, T1)
-    print(INFO_CACHE); display(W.groupby(["red", "familia"]).size().unstack(0))
+    net_col = "network_variant" if "network_variant" in W else "red"
+    fam_col = "family" if "family" in W else "familia"
+    print(INFO_CACHE); display(W.groupby([net_col, fam_col]).size().unstack(0))
 """)
 
 md(r"""
 ## G3. Waveform sanity
 Exact inventory of the V/I channels of the 14 relays, finite; non-finite values only in declared channels (G2 out of service in
-RED_DEBIL); time and grid; measurable and stable pre-fault; visible event; fault windows inside the record; phases.
+WEAK_GRID); time and grid; measurable and stable pre-fault; visible event; fault windows inside the record; phases.
 """)
 code(r"""
 g3, _ = correr("G3", P.g3_sanidad, cfg, crit, W, EVID, IDX)
 if W is not None and len(W):
+    g3_c = crit.get("G3_sanity", crit.get("G3_sanidad", {}))
+    v1_col = "prefault_v1_var_pct" if "prefault_v1_var_pct" in W else "prefalla_var_V1_pct"
+    ev_col = "event_min_change_pct" if "event_min_change_pct" in W else "evento_cambio_min_pct"
+    v1_thresh = g3_c.get("max_prefault_v1_variation_pct", g3_c.get("prefalla_variacion_V1_max_pct"))
+    ev_thresh = g3_c.get("min_event_change_rms_pct", g3_c.get("evento_cambio_rms_min_pct"))
     fig, ax = plt.subplots(1, 2, figsize=(11, 3.2))
-    pd.to_numeric(W.prefalla_var_V1_pct, errors="coerce").plot.hist(bins=50, ax=ax[0], log=True)
-    ax[0].axvline(crit["G3_sanidad"]["prefalla_variacion_V1_max_pct"], c="r"); ax[0].set_title("pre-fault |V1| variation (%)")
-    np.log10(pd.to_numeric(W.evento_cambio_min_pct, errors="coerce").clip(lower=1e-3)).plot.hist(bins=50, ax=ax[1])
-    ax[1].axvline(np.log10(crit["G3_sanidad"]["evento_cambio_rms_min_pct"]), c="r"); ax[1].set_title("log10 change at the event (%)")
+    pd.to_numeric(W[v1_col], errors="coerce").plot.hist(bins=50, ax=ax[0], log=True)
+    if v1_thresh is not None:
+        ax[0].axvline(v1_thresh, c="r")
+    ax[0].set_title("pre-fault |V1| variation (%)")
+    np.log10(pd.to_numeric(W[ev_col], errors="coerce").clip(lower=1e-3)).plot.hist(bins=50, ax=ax[1])
+    if ev_thresh is not None:
+        ax[1].axvline(np.log10(ev_thresh), c="r")
+    ax[1].set_title("log10 change at the event (%)")
     plt.tight_layout(); plt.show()
 """)
 
@@ -118,8 +130,9 @@ bolted phase-to-phase faults on 8â€“9. If it fails, the residual per section (2â
 code(r"""
 g4, _ = correr("G4", P.g4_respuesta_conocida, cfg, crit, W, IDX)
 b4 = P.leer_csv(cfg.salida / "G4b_ley_infeed.csv")
-if len(b4) and "err_pct_Z" in b4:
-    display(b4.sort_values("err_pct_Z", ascending=False).head(10))
+z_col = "err_pct_z" if "err_pct_z" in b4 else "err_pct_Z"
+if len(b4) and z_col in b4:
+    display(b4.sort_values(z_col, ascending=False).head(10))
 """)
 
 md(r"""
@@ -150,10 +163,15 @@ code(r"""
 g10, _ = correr("G10", P.g10_eventos_y_medida, cfg, crit, W, IDX)
 b10 = P.leer_csv(cfg.salida / "G10b_localizacion.csv")
 if len(b10) and "err_frac" in b10:
-    e = b10[b10.estado == "evaluado"]
-    display(e.groupby(["linea", "variante"]).err_frac.describe().round(4))
+    st_col = "status" if "status" in b10 else "estado"
+    e = b10[b10[st_col].isin(["evaluated", "evaluado"])]
+    l_col = "line" if "line" in e else "linea"
+    v_col = "source_variant" if "source_variant" in e else "variante"
+    display(e.groupby([l_col, v_col]).err_frac.describe().round(4))
 d10 = P.leer_csv(cfg.salida / "G10d_trafo.csv")
-if len(d10): display(d10.groupby(["rele", "tipo", "lazos_etiqueta", "lazos_responden"]).size().rename("casos"))
+if len(d10):
+    grp_cols = [c for c in ["relay", "fault_type", "labeled_loops", "responding_loops"] if c in d10] or [c for c in ["rele", "tipo", "lazos_etiqueta", "lazos_responden"] if c in d10]
+    display(d10.groupby(grp_cols).size().rename("cases" if "cases" in d10 else "casos"))
 """)
 
 md(r"""
@@ -166,7 +184,9 @@ required V/I channels and reproduces the published one; (d, diagnostic) loop wit
 code(r"""
 g11, F11 = correr("G11", P.g11_resimulacion, cfg, crit)
 if F11 is not None and len(F11):
-    display(F11.groupby(["tipo", "tipo_observado"]).size().unstack(fill_value=0))
+    f_col = "fault_type" if "fault_type" in F11 else "tipo"
+    o_col = "observed_type" if "observed_type" in F11 else "tipo_observado"
+    display(F11.groupby([f_col, o_col]).size().unstack(fill_value=0))
     display(F11[~F11[["a_ok", "b_ok", "c_ok"]].all(axis=1) | (F11.d_ok == False)].head(20))
 """)
 
@@ -187,7 +207,7 @@ code(r"""
 ESTADO, jf, mf = P.escribir_informe(cfg, crit, PUERTAS, extra=dict(n_jobs=N_JOBS, paquete_coincide=_ok_paq,
                                                                   paquete_diferencias=_dif_paq))
 print("GLOBAL STATE:", ESTADO); print(jf); print(mf)
-RES = pd.DataFrame([{**{k: g[k] for k in ("puerta", "titulo", "estado")}, **g["poblacion"]} for g in PUERTAS])
+RES = pd.DataFrame([{**{k: g.get(k, g.get(P.labels.ES.get(k, k), "-")) for k in ("puerta", "titulo", "estado")}, **g.get("poblacion", {})} for g in PUERTAS])
 RES
 """)
 

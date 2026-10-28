@@ -6,7 +6,7 @@ Extracts from the Bera dataset the current BEFORE the event at CTw for each
 wind speed, and proposes the power per machine (pgini) of the DFIG in the
 Nine-bus so that the farm delivers the same as in Bera's PSCAD model.
 
-Reads D:\\Dataset\\bera_consolidado (etiquetas.csv + senales_limpio.npy, without
+Reads D:\\Dataset\\reference_consolidated (labels.csv + signals_clean.npy, without
 loading it whole into memory). Read only.
 
 WHAT IT COMPUTES
@@ -33,7 +33,7 @@ import os, io, sys
 import numpy as np
 import pandas as pd
 
-CARPETA = r"D:\Dataset\bera_consolidado"
+CARPETA = r"D:\Dataset\reference_consolidated"
 FS = 7680.0
 N_PRE = 640                                   # 5 cycles of 60 Hz
 U_KV = 230.0
@@ -49,9 +49,9 @@ def P(s=""):
     _f.write(str(s) + "\n")
 
 
-E = pd.read_csv(os.path.join(CARPETA, "etiquetas.csv"))
-S = np.load(os.path.join(CARPETA, "senales_limpio.npy"), mmap_mode="r")
-E = E[(E.conjunto == "limpio") & (~E.excluir.astype(bool))].copy()
+E = pd.read_csv(os.path.join(CARPETA, "labels.csv"))
+S = np.load(os.path.join(CARPETA, "signals_clean.npy"), mmap_mode="r")
+E = E[(E.conjunto == "clean") & (~E.excluir.astype(bool))].copy()
 P("usable clean cases: %d (faults %d, switching %d)"
   % (len(E), (E.clase == "falla").sum(), (E.clase == "maniobra").sum()))
 P("I at CTw of the model with pgini = %.1f MW/machine: %.4f kA" % (PGINI_REF, I_MODELO_18))
@@ -84,22 +84,22 @@ def tabla(D, por):
 
 P("")
 P("FAULTS: per wind speed and transformer connection")
-tf = tabla(E[E.clase == "falla"], ["viento_ms", "conexion"])
+tf = tabla(E[E.clase == "falla"], ["wind_speed_ms", "conexion"])
 P(tf.round(4).to_string())
 P("")
 P("FAULTS: per wind speed (all connections and locations)")
-tv = tabla(E[E.clase == "falla"], ["viento_ms"])
+tv = tabla(E[E.clase == "falla"], ["wind_speed_ms"])
 P(tv.round(4).to_string())
 P("")
 P("SWITCHING: per wind speed and G2 (gen_bus2)")
-tm = tabla(E[E.clase == "maniobra"], ["viento_ms", "gen_bus2"])
+tm = tabla(E[E.clase == "maniobra"], ["wind_speed_ms", "bus2_generator"])
 P(tm.round(4).to_string())
 P("")
 P("spread within each wind speed (faults): if max/min > 1.05 the pre-fault is not the same in all cases")
-for v, D in E[E.clase == "falla"].groupby("viento_ms"):
+for v, D in E[E.clase == "falla"].groupby("wind_speed_ms"):
     P("  %s m/s: max/min = %.3f ; per location: %s" % (
         v, D.i_pre.max() / D.i_pre.min(),
-        D.groupby("ubicacion").i_pre.median().round(4).to_dict()))
+        D.groupby("location").i_pre.median().round(4).to_dict()))
 
 P("")
 P("PROPOSAL (first approximation; refine later with the Nine-bus load flow)")

@@ -80,7 +80,7 @@ for _d in (PF_PY, PF_DIR):
 os.environ["PATH"] = PF_DIR + os.pathsep + PF_PY + os.pathsep + os.environ.get("PATH", "")
 
 PROYECTO = "Nine-bus System"
-ETIQUETAS = r"D:\Dataset\bera_consolidado\etiquetas.csv"
+ETIQUETAS = r"D:\Dataset\reference_consolidated\labels.csv"
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
 F = 50.0
 T_CICLO = 1.0 / F
@@ -98,7 +98,7 @@ TIPOS = {"abcg": (0, None), "abc": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": 
          "abg": (3, 0), "bcg": (3, 1), "acg": (3, 2), "ab": (1, 0), "bc": (1, 1), "ac": (1, 2)}
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DIR_OUT = os.path.join(DIR, "emt_ninebus")
+DIR_OUT = os.path.join(DIR, "emt_setup_runs")
 os.makedirs(DIR_OUT, exist_ok=True)
 _f = io.open(os.path.join(DIR, "compare_faults_with_reference_v9.txt"), "w", encoding="utf-8")
 
@@ -217,16 +217,16 @@ if not os.path.isfile(ETIQUETAS):
 filas_ds = []
 with io.open(ETIQUETAS, encoding="utf-8-sig") as fh:
     for r in csv.DictReader(fh):
-        if r.get("conjunto") == "limpio" and r.get("clase") == "falla" and r.get("excluir") in ("False", "false", "0", ""):
+        if r.get("set") == "clean" and r.get("clase") == "falla" and r.get("excluded") in ("False", "false", "0", ""):
             filas_ds.append(r)
-P("  clean fault cases in etiquetas.csv: %d" % len(filas_ds))
+P("  clean fault cases in labels.csv: %d" % len(filas_ds))
 
 
 def buscar_ds(v, loc, tipo, con, rf, k):
     for r in filas_ds:
         try:
-            if (float(r["viento_ms"]) == v and int(float(r["ubicacion"])) == loc and r["tipo"] == tipo
-                    and r["conexion"] == con and abs(float(r["rf_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
+            if (float(r["wind_speed_ms"]) == v and int(float(r["location"])) == loc and r["tipo"] == tipo
+                    and r["conexion"] == con and abs(float(r["fault_resistance_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
                 return r
         except Exception:
             continue
@@ -234,14 +234,14 @@ def buscar_ds(v, loc, tipo, con, rf, k):
 
 
 def fase_dataset(r):
-    ruta_txt = os.path.join(RAIZ_DATASET, r["ruta_original"])
+    ruta_txt = os.path.join(RAIZ_DATASET, r["original_path"])
     datos = []
     with io.open(ruta_txt, encoding="utf-8") as fh:
         for linea in fh:
             p = linea.strip().split(",")
             if len(p) >= 3:
                 datos.append(float(p[0]))
-    e = int(round(float(r["t_evento_ms"]) * 7.68))          # event sample (7680 Hz)
+    e = int(round(float(r["t_event_ms"]) * 7.68))          # event sample (7680 Hz)
     s = 0j
     for n in range(128):
         s += datos[e - 128 + n] * cmath.exp(-2j * math.pi * n / 128)
@@ -701,7 +701,7 @@ def correr_caso(v, loc, tipo, etq, modo0, tb):
         return None
     phi_ds, ruta_txt = fase_dataset(r)
     P("  dataset: %s (phase of ia at fault inception %.1f degrees) ; tbypass = %s s"
-      % (r["ruta_original"], math.degrees(phi_ds), tb_leido))
+      % (r["original_path"], math.degrees(phi_ds), tb_leido))
     pg = round(FRACCION[v] * PGINI_NOM, 4)
     asm.SetAttribute("pgini", pg)
     if (v, etq) not in fase_ref:
@@ -741,7 +741,7 @@ def correr_caso(v, loc, tipo, etq, modo0, tb):
     f_csv = os.path.join(DIR_OUT, "emt_%s_%s.csv" % (idc, etq))
     with io.open(f_csv, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["t_ciclos", "ia_kA", "ib_kA", "ic_kA", "ia_pu", "ib_pu", "ic_pu",
+        w.writerow(["t_cycles", "ia_kA", "ib_kA", "ic_kA", "ia_pu", "ib_pu", "ic_pu",
                     "ua_kV", "ub_kV", "uc_kV", "bypass", "Irot_pu", "P_MW", "speed_pu"])
         w.writerows(filas)
     for ev in evs:
@@ -751,7 +751,7 @@ def correr_caso(v, loc, tipo, etq, modo0, tb):
         lineas.get(UBIC[loc][1]).SetAttribute("ishclne", 0)
     mm = metricas([f[4] for f in filas], [f[5] for f in filas], [f[6] for f in filas], n0)
     ds = leer_ds3(ruta_txt)
-    md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_evento_ms"]) * 7.68)))
+    md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_event_ms"]) * 7.68)))
     er = errores_seq(mm, md)
     on = [a for a, b in zip(t, s["bypass"] or []) if b is not None and b > 0.5]
     u2p = interp(t, s["U2p_1"], t_f + 0.5 * CICLOS_FALLA * T_CICLO) if s["U2p_1"] else None
@@ -766,7 +766,7 @@ def correr_caso(v, loc, tipo, etq, modo0, tb):
       % (er["I1"], er["I2"], er["I0"], er["pico"]))
     filas_err.append((etq, tb_leido, v, loc, tipo, er))
     resumen.append([idc, etq, str(modo0 or "base"), tb_leido, v, loc, tipo, CON, RF, K, pg, "%.6f" % t_f,
-                    "%.2f" % math.degrees(phi_ds), os.path.basename(f_csv), r["ruta_original"], r["id"],
+                    "%.2f" % math.degrees(phi_ds), os.path.basename(f_csv), r["original_path"], r["id"],
                     "%.1f" % er["I1"], "%.1f" % er["I2"], "%.1f" % er["I0"], "%.1f" % er["pico"]])
     return mm, md, er
 
@@ -843,7 +843,7 @@ try:
     P("=" * 78)
     P("SUMMARY (mean error in %; lower is better). Reference without MOV (v6, T WF 12 %) I1/I2:")
     P("  loc6 abcg 65/21 ag 20/257 ab 39/30 ; loc7 abcg 61/19 ag 11/16 ab 30/29 ; v8 (T WF 3 %): loc5 abcg 56/7 ; loc8 abcg 20/4")
-    P("%-12s %-6s %-16s %6s %6s %6s %7s" % ("variante", "tb", "caso", "I1", "I2", "I0", "pico"))
+    P("%-12s %-6s %-16s %6s %6s %6s %7s" % ("source_variant", "tb", "caso", "I1", "I2", "I0", "pico"))
     for (etq, tb_l, vv, ll, tt, er) in filas_err:
         P("%-12s %-6s %-16s %6.0f %6.0f %6.0f %+7.0f" % (etq, tb_l, "v%02d loc%d %s" % (vv, ll, tt),
                                                        er["I1"], er["I2"], er["I0"], er["pico"]))
@@ -871,9 +871,9 @@ finally:
             P("  !! could not restore something: %s" % exc)
     with io.open(os.path.join(DIR_OUT, "casos_emt_ninebus_v9.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["caso", "variante", "sec_cero", "tbypass", "viento", "loc", "tipo", "conexion", "rf", "k",
-                    "pgini", "t_falla_s", "fase_ia_dataset_deg", "csv_modelo", "ruta_dataset", "id_dataset",
-                    "err_I1_pct", "err_I2_pct", "err_I0_pct", "err_pico_pct"])
+        w.writerow(["caso", "source_variant", "sec_cero", "tbypass", "viento", "loc", "tipo", "conexion", "rf", "k",
+                    "pgini", "t_fault_s", "fase_ia_dataset_deg", "csv_modelo", "ruta_dataset", "reference_id",
+                    "err_I1_pct", "err_I2_pct", "err_I0_pct", "err_peak_pct"])
         w.writerows(resumen)
     P("")
     P("Cleanup: events, results and temporary type copies deleted.")

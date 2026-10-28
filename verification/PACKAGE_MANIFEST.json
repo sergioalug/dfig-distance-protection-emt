@@ -1,17 +1,17 @@
 {
- "version": "1.10",
- "version_generador_validacion": "1.10",
- "fecha": "2026-10-27 13:52",
+ "version": "2.0",
+ "version_generador_validacion": "2.0",
+ "date": "2026-10-27 23:07",
  "archivos": {
-  "checks.py": "66c4bd0fcabf2ab66df0cfd5fea1f143035e24a48070a60c26e11fea3964d219",
+  "checks.py": "82aa3d2e6708fe776e5384792b1d57bb0b54d4a2c78d9faca7c60272a9c57e65",
   "validation_utils.py": "4e056a509d503b525558409347205d1b0c1748bf03ceecff2d70f60a0cf7f672",
-  "test_checks.py": "6737a4088810e815b7e6c84ab0072377641698174467f6f4f165a38de03dfa26",
-  "criterios_certificacion.json": "c5f00c7873a536c3648a6d67452909d95b7ae90e99f27998ecac66b0b294fe15",
-  "build_notebook.py": "1587979468167d9b6374e3f69728be924c7e3a23f8539b7ffec9f2428c664343",
-  "Verification_Dataset_NineBus.ipynb": "da5f604b7ad23f1be87700894dcc9d6ddb6d00ae9f4cc4f3192ee24a1d27ffad",
-  "generate_validation_runs.py": "aeee2e23e2032cab71ed2b53cd082abb53d35a87262cf64d5326377a8f9382cf",
-  "package_manifest.py": "a08f24d07d5386ac8f420fe8854f29c042aaa664f4c8142287c7fa559bf9470d",
-  "analyze_fine_convergence.py": "135b08f12702f712bd121c3cb38a84d730deebd425c72d983cf946c39e0bd796",
+  "test_checks.py": "e0fe1254c3aa3d0f9447749bb1c965843a58df6471fefcc849ff24579e69f7b0",
+  "verification_criteria.json": "209f08d59281e7b1a32e8fafa845489bd8cf9bd1b9393949c47d579e18341a78",
+  "build_notebook.py": "28fba07d7663fc0820174d907c21befb53caf67b54fa39051bceb70998a0e21b",
+  "Verification_Dataset_NineBus.ipynb": "091a47fcafbaf2312755e0f483352c0a71700ae39ffdb76eff23e8b711b18e1e",
+  "generate_validation_runs.py": "2f815c2b6471109260016536b3806226efeadbeb96ca2c600a6c9d28b3a29051",
+  "package_manifest.py": "f2b33b9b618f2990c27ad3d61f4c431e557891f453b99fd5cce81283d3654f4b",
+  "analyze_fine_convergence.py": "b7c14a6465e17850e928ad3dbf79707296b45adc2d518cf5c18811a0b73e5fd2",
   "README.md": "df5f379c23d3f92f0b025b3be434fd425ee2d036e338fef6ff25c0011eb432c3"
  }
 }

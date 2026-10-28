@@ -30,8 +30,8 @@ SIGNALS (per phase, instantaneous, 128 samples per cycle, from -6 to +7.8 cycles
 RESUMABLE: if a case already has its CSV, it is skipped. It can be stopped and run
   again. With SOLO_N = n only the first n cases are run (test).
 
-OUTPUTS (folder piloto_ninebus next to the script)
-  <id>.csv per case ; indice_piloto.csv (one row per case: labels, fault
+OUTPUTS (folder reference_pilot next to the script)
+  <id>.csv per case ; pilot_index.csv (one row per case: labels, fault
   instant, dataset file, errors at CTw) ; generate_reference_pilot.txt
 """
 import sys, os, io, csv, math, bisect, cmath, time
@@ -68,7 +68,7 @@ for _d in (PF_PY, PF_DIR):
 os.environ["PATH"] = PF_DIR + os.pathsep + PF_PY + os.pathsep + os.environ.get("PATH", "")
 
 PROYECTO = "Nine-bus System"
-ETIQUETAS = r"D:\Dataset\bera_consolidado\etiquetas.csv"
+ETIQUETAS = r"D:\Dataset\reference_consolidated\labels.csv"
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
 F = 50.0
 T_CICLO = 1.0 / F
@@ -87,7 +87,7 @@ TIPOS = {"abcg": (0, None), "abc": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": 
 
 
 PROYECTO = "Nine-bus System"
-ETIQUETAS = r"D:\Dataset\bera_consolidado\etiquetas.csv"
+ETIQUETAS = r"D:\Dataset\reference_consolidated\labels.csv"
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
 F = 50.0
 T_CICLO = 1.0 / F
@@ -105,7 +105,7 @@ TIPOS = {"abcg": (0, None), "abc": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": 
          "abg": (3, 0), "bcg": (3, 1), "acg": (3, 2), "ab": (1, 0), "bc": (1, 1), "ac": (1, 2)}
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DIR_OUT = os.path.join(DIR, "piloto_ninebus")
+DIR_OUT = os.path.join(DIR, "reference_pilot")
 os.makedirs(DIR_OUT, exist_ok=True)
 _f = io.open(os.path.join(DIR, "generate_reference_pilot.txt"), "a", encoding="utf-8")
 
@@ -224,16 +224,16 @@ if not os.path.isfile(ETIQUETAS):
 filas_ds = []
 with io.open(ETIQUETAS, encoding="utf-8-sig") as fh:
     for r in csv.DictReader(fh):
-        if r.get("conjunto") == "limpio" and r.get("clase") == "falla" and r.get("excluir") in ("False", "false", "0", ""):
+        if r.get("set") == "clean" and r.get("clase") == "falla" and r.get("excluded") in ("False", "false", "0", ""):
             filas_ds.append(r)
-P("  clean fault cases in etiquetas.csv: %d" % len(filas_ds))
+P("  clean fault cases in labels.csv: %d" % len(filas_ds))
 
 
 def buscar_ds(v, loc, tipo, con, rf, k):
     for r in filas_ds:
         try:
-            if (float(r["viento_ms"]) == v and int(float(r["ubicacion"])) == loc and r["tipo"] == tipo
-                    and r["conexion"] == con and abs(float(r["rf_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
+            if (float(r["wind_speed_ms"]) == v and int(float(r["location"])) == loc and r["tipo"] == tipo
+                    and r["conexion"] == con and abs(float(r["fault_resistance_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
                 return r
         except Exception:
             continue
@@ -241,14 +241,14 @@ def buscar_ds(v, loc, tipo, con, rf, k):
 
 
 def fase_dataset(r):
-    ruta_txt = os.path.join(RAIZ_DATASET, r["ruta_original"])
+    ruta_txt = os.path.join(RAIZ_DATASET, r["original_path"])
     datos = []
     with io.open(ruta_txt, encoding="utf-8") as fh:
         for linea in fh:
             p = linea.strip().split(",")
             if len(p) >= 3:
                 datos.append(float(p[0]))
-    e = int(round(float(r["t_evento_ms"]) * 7.68))          # event sample (7680 Hz)
+    e = int(round(float(r["t_event_ms"]) * 7.68))          # event sample (7680 Hz)
     s = 0j
     for n in range(128):
         s += datos[e - 128 + n] * cmath.exp(-2j * math.pi * n / 128)
@@ -552,20 +552,20 @@ def errores_seq(mm, md):
 casos_base = [(loc, tipo, k) for loc in UBICACIONES for tipo in TIPOS_FALLA for k in KS]
 if SOLO_N:
     casos_base = casos_base[:SOLO_N]
-IDX = os.path.join(DIR_OUT, "indice_piloto.csv")
-MARCA_REH = os.path.join(DIR_OUT, "_rehechos", "rehecho_loc_%s.txt" % "_".join(map(str, REHACER)))
+IDX = os.path.join(DIR_OUT, "pilot_index.csv")
+MARCA_REH = os.path.join(DIR_OUT, "_redone", "rehecho_loc_%s.txt" % "_".join(map(str, REHACER)))
 if REHACER and os.path.isfile(IDX) and not os.path.isfile(MARCA_REH):     # only the first time
     with io.open(IDX, encoding="utf-8") as fh:
         rd = list(csv.DictReader(fh))
-    viejos = [r for r in rd if int(float(r["ubicacion"])) in REHACER]
+    viejos = [r for r in rd if int(float(r["location"])) in REHACER]
     if viejos:
-        d_old = os.path.join(DIR_OUT, "_rehechos")
+        d_old = os.path.join(DIR_OUT, "_redone")
         os.makedirs(d_old, exist_ok=True)
         for r in viejos:
             src = os.path.join(DIR_OUT, r["csv"])
             if os.path.isfile(src):
                 os.replace(src, os.path.join(d_old, r["csv"]))
-        f_old = os.path.join(DIR_OUT, "indice_rehechos.csv")
+        f_old = os.path.join(DIR_OUT, "redone_index.csv")
         nuevo_old = not os.path.isfile(f_old)
         with io.open(f_old, "a", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rd[0]))
@@ -575,8 +575,8 @@ if REHACER and os.path.isfile(IDX) and not os.path.isfile(MARCA_REH):     # only
         with io.open(IDX, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rd[0]))
             w.writeheader()
-            w.writerows([r for r in rd if int(float(r["ubicacion"])) not in REHACER])
-        P("  REDO %s: %d old cases moved to _rehechos\\ (indice_rehechos.csv)" % (REHACER, len(viejos)))
+            w.writerows([r for r in rd if int(float(r["location"])) not in REHACER])
+        P("  REDO %s: %d old cases moved to _redone\\ (redone_index.csv)" % (REHACER, len(viejos)))
     os.makedirs(os.path.dirname(MARCA_REH), exist_ok=True)
     with io.open(MARCA_REH, "w", encoding="utf-8") as fh:
         fh.write("cases of loc %s moved on %s (fault measured from bus1)\n" % (REHACER, time.strftime("%Y-%m-%d %H:%M")))
@@ -643,23 +643,23 @@ try:
                     lineas.get(UBIC[loc][1]).SetAttribute("ishclne", 0)
                 with io.open(f_csv, "w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh)
-                    w.writerow(["t_ciclos"] + COLS)
+                    w.writerow(["t_cycles"] + COLS)
                     for fila in filas:
                         w.writerow(["%.6g" % x for x in fila])
                 ic = [COLS.index("Iw_%s" % f_) + 1 for f_ in "abc"]
                 mm = metricas([f[ic[0]] / I_BASE for f in filas], [f[ic[1]] / I_BASE for f in filas],
                               [f[ic[2]] / I_BASE for f in filas], n0)
                 ds = leer_ds3(ruta_txt)
-                md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_evento_ms"]) * 7.68)))
+                md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_event_ms"]) * 7.68)))
                 er = errores_seq(mm, md)
                 on = [a for a, b in zip(t, s["bypass"] or []) if b is not None and b > 0.5]
-                fila_idx = {"id": idc, "viento_ms": VIENTO, "ubicacion": loc, "tipo": tipo, "k": k,
-                            "angulo_real_deg": 72 * k % 360, "conexion": CON, "rf_ohm": RF,
-                            "t_falla_s": "%.6f" % t_f, "fase_ia_ds_deg": "%.2f" % math.degrees(phi_ds),
-                            "archivo_dataset": r["ruta_original"], "id_dataset": r["id"],
-                            "crowbar_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t_f), 1000 * (on[-1] - t_f)),
-                            "errores_emt": len(errs), "err_I1_pct": "%.1f" % er["I1"], "err_I2_pct": "%.1f" % er["I2"],
-                            "err_I0_pct": "%.1f" % er["I0"], "err_pico_pct": "%.1f" % er["pico"], "csv": idc + ".csv"}
+                fila_idx = {"case_id": idc, "wind_speed_ms": VIENTO, "location": loc, "fault_type": tipo, "inception_index": k,
+                            "point_on_wave_deg": 72 * k % 360, "transformer_connection": CON, "fault_resistance_ohm": RF,
+                            "t_fault_s": "%.6f" % t_f, "reference_ia_phase_deg": "%.2f" % math.degrees(phi_ds),
+                            "reference_file": r.get("original_path", r.get("reference_file")), "reference_id": r.get("case_id", r.get("id")),
+                            "crowbar_active_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t_f), 1000 * (on[-1] - t_f)),
+                            "emt_errors": len(errs), "err_I1_pct": "%.1f" % er["I1"], "err_I2_pct": "%.1f" % er["I2"],
+                            "err_I0_pct": "%.1f" % er["I0"], "err_peak_pct": "%.1f" % er["pico"], "file": idc + ".csv"}
                 with io.open(IDX, "a", newline="", encoding="utf-8") as fh:
                     w = csv.DictWriter(fh, fieldnames=list(fila_idx))
                     if nuevo_idx:
@@ -668,7 +668,7 @@ try:
                     w.writerow(fila_idx)
                 n_ok += 1
                 P("  %-24s t_f %.5f ; crowbar %-11s ; err I1 %3.0f %% I2 %3.0f %% I0 %3.0f %% ; emt err %d ; %4.0f s"
-                  % (idc, t_f, fila_idx["crowbar_ms"] or "no", er["I1"], er["I2"], er["I0"], len(errs), time.time() - t0))
+                  % (idc, t_f, fila_idx["crowbar_active_ms"] or "no", er["I1"], er["I2"], er["I0"], len(errs), time.time() - t0))
             except Exception as exc:
                 n_err += 1
                 P("  %-24s !! failed: %s" % (idc, exc))

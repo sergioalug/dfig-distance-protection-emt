@@ -1,397 +1,405 @@
 {
- "description": "Original (Spanish) files that produced the paper results and their English versions in this repository. Only comments, docstrings, messages and file-name literals were translated; data labels, column names and state codes were kept. Check with tools/check_translation.py against a checkout of branch archive/es-2026-10.",
- "date": "2026-10-27",
- "module_renames": {
-  "nucleo": "core",
-  "reprocesar": "reprocess",
-  "resumir": "summarize",
-  "unir_lotes": "merge_batches",
-  "informe": "report",
-  "cuaderno": "notebook_runner",
-  "figura_diagnostico": "diagnostic_figure",
-  "cerrar_entrega": "finalize_delivery",
-  "puertas": "checks",
-  "validacion_util": "validation_utils",
-  "manifiesto_paquete": "package_manifest",
-  "construir_notebook": "build_notebook",
-  "generar_validacion_ninebus": "generate_validation_runs",
-  "analizar_convergencia_fina": "analyze_fine_convergence"
- },
- "files": [
-  {
-   "original_name": "inventario_9barras_emt.py",
-   "original_path": "ninebus/inventario_9barras_emt.py",
-   "original_sha256": "e4565790ed008f425c7e5209031d4d7d36c828f6f339504a1041ae86651f3c00",
-   "original_sha256_lf": "31d5f321fb6cb01a2c264ff9facac243b82420d2c2379aa9e09819910dbed8d1",
-   "english_path": "pipeline/inventory_ninebus_emt.py",
-   "english_sha256": "dbf9c76ec161f1d74737bdaad8a57a8b8490b8e2008a41b94f24864066e5880c",
-   "english_sha256_crlf": "848b2f7a33b13030949da312f7b47c2f08c27b7156787ae69d11260523a4ab7b",
-   "structural_diffs_expected": 0
+  "description": "Original (Spanish) files that produced the paper results and their English versions in this repository. Only comments, docstrings, messages and file-name literals were translated; data labels, column names and state codes were kept. Check with tools/check_translation.py against a checkout of branch archive/es-2026-10.",
+  "date": "2026-10-27",
+  "module_renames": {
+    "nucleo": "core",
+    "reprocesar": "reprocess",
+    "resumir": "summarize",
+    "unir_lotes": "merge_batches",
+    "informe": "report",
+    "cuaderno": "notebook_runner",
+    "figura_diagnostico": "diagnostic_figure",
+    "cerrar_entrega": "finalize_delivery",
+    "puertas": "checks",
+    "validacion_util": "validation_utils",
+    "manifiesto_paquete": "package_manifest",
+    "construir_notebook": "build_notebook",
+    "generar_validacion_ninebus": "generate_validation_runs",
+    "analizar_convergencia_fina": "analyze_fine_convergence"
   },
-  {
-   "original_name": "ajustar_ninebus_50hz_bera.py",
-   "original_path": "ninebus/ajustar_ninebus_50hz_bera.py",
-   "original_sha256": "8cc0b655a05af9ac8305996656d83ac266697210cd16ca96436073949d5f6bb1",
-   "original_sha256_lf": "0cfe77f63c36eada1d222260d164ac806637ee32bdd3cc47ddd796f723257f34",
-   "english_path": "pipeline/adapt_ninebus_50hz.py",
-   "english_sha256": "c76fbdb5ca7d2baba35f37afd0cd3d023940620234937a12568def3872dd1a46",
-   "english_sha256_crlf": "0c59651a80ea6c5ed5c1c60f1652afba62de5fc036ce52f7b5005c9d5a3daec4",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "ajustar_ninebus_z0_longitudes.py",
-   "original_path": "ninebus/ajustar_ninebus_z0_longitudes.py",
-   "original_sha256": "404f876b5425aebff91696600ccb53dfb388b7e46c3db91959ac2adf224db889",
-   "original_sha256_lf": "c6296ac10c2637af4b76559a7ea8109911586346b24e6a0df163b8a29356fea3",
-   "english_path": "pipeline/set_line_lengths_z0.py",
-   "english_sha256": "5415a117e0f6363977f7c840c0294e205200f61c642a61a19e2dc8b7cab6046b",
-   "english_sha256_crlf": "8b6a89e41573e3eef09a6ba1ba8f47b45d1d908db39fc0f3e2bf07c7475f11ca",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "validar_parque_ninebus.py",
-   "original_path": "ninebus/validar_parque_ninebus.py",
-   "original_sha256": "d6ed52e2e5eea92ba8bdaf62cef01ff69d3a25d4f38b4d112700a2afbea279a2",
-   "original_sha256_lf": "20bdb1616a01f838ac77d398abd4ec438239df130908e0bac12db7a9ecafa6d3",
-   "english_path": "pipeline/validate_wind_farm.py",
-   "english_sha256": "53e9c155860281b97828d85922266ff1a3d8dda08639f698983703431bf16cdb",
-   "english_sha256_crlf": "58eb13e48b9df14b1a0b5c75b469d8abe2967faf067c0bcbeee0a224f6a82053",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "validar_ninebus_emt.py",
-   "original_path": "ninebus/validar_ninebus_emt.py",
-   "original_sha256": "7fb263ab3fc3700278e6bcaf6021da955086f4799f98017609429d8d4ab06421",
-   "original_sha256_lf": "3781c88f521a38b05d175b138d001c656234b13ca37f508efee0b7625eca65c1",
-   "english_path": "pipeline/validate_emt_setup.py",
-   "english_sha256": "cb78a4c66c1e6133edd9467bba33754c79d06c9e2eb3a130dbd6c5c9cee63599",
-   "english_sha256_crlf": "819fb5155efcda9c629534d094eb6bd58284b46ad99b1b58c1abe18787921720",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "calibrar_potencia_bera.py",
-   "original_path": "ninebus/calibrar_potencia_bera.py",
-   "original_sha256": "173ef9bfdbbdf1fe55680d2a653f1634940f432a1a750fb561cadaec1428b49d",
-   "original_sha256_lf": "69162886e198460e959bb3d5b191b0ae5c32c173a97434d3a8a9969e44defa8e",
-   "english_path": "pipeline/fit_farm_power.py",
-   "english_sha256": "e7c0bc6845dfa6fea2f313a5b16ac26aabfbf06a8a0328b6f2eb2f5bfdac0311",
-   "english_sha256_crlf": "f6d7daaaeca74530b7174460254d11295fa05bed44e03e8b474d6852c16c8627",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "escenario_red_ninebus.py",
-   "original_path": "ninebus/escenario_red_ninebus.py",
-   "original_sha256": "2e36126e8f8178699a7fb9453cf91d29cd05395f2e97044dc1699705b1291c14",
-   "original_sha256_lf": "fda223d48c87e5510d00a0ea3bc10ed4bea5b0d299d60ee0c9640a7e92cd8038",
-   "english_path": "pipeline/grid_scenario.py",
-   "english_sha256": "f528ba1565b3e8bf4bf66f3678bed3f3bf4ac0cb7e4a12889c61bf58962ad474",
-   "english_sha256_crlf": "444a146c7220346d040059eb8329d3411b3f227fd91cad3e0b104ae586132b83",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "fallas_bera_ninebus.py",
-   "original_path": "ninebus/fallas_bera_ninebus.py",
-   "original_sha256": "ad9155cb2cf5aaa8dab90545e74ca5400c14d61dd68ec9e1fc18d48d1f6f6bc9",
-   "original_sha256_lf": "1b61a290fd300f8bffb8a6a4c7157d9dbf432c85421a85f75cd4d6a82d63c988",
-   "english_path": "pipeline/compare_faults_with_reference.py",
-   "english_sha256": "335035dd99e4b76a9155ee163fb96e07ef465967446e265a3da87ff56530de5d",
-   "english_sha256_crlf": "ee8aa48b85968306ebbd8c9b3163bbc7bc69fcc3fac964105a81beb573cb1ed8",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "probar_crowbar_unico_ninebus.py",
-   "original_path": "ninebus/probar_crowbar_unico_ninebus.py",
-   "original_sha256": "8511ff0465e9262ee5f4b8ef05bfb143fdb1a1fbcac719d1e41d681d0ba3a309",
-   "original_sha256_lf": "8511ff0465e9262ee5f4b8ef05bfb143fdb1a1fbcac719d1e41d681d0ba3a309",
-   "english_path": "pipeline/fit_crowbar_rule.py",
-   "english_sha256": "3261aeb4f0bd0f07579d2490c5493ac953436ae0cfaa2eb33df9d80e175ac86e",
-   "english_sha256_crlf": "5bf849cfedafe69da92707ddd67bddc6c93323e3698e430716daaa60713c0980",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "aplicar_calibracion_ninebus.py",
-   "original_path": "ninebus/aplicar_calibracion_ninebus.py",
-   "original_sha256": "6a3f35637058238676c0d355eaa30e021f378227442c9d1e3af418866debe99c",
-   "original_sha256_lf": "6a3f35637058238676c0d355eaa30e021f378227442c9d1e3af418866debe99c",
-   "english_path": "pipeline/apply_fitted_parameters.py",
-   "english_sha256": "de82d16c22e7ce486f8943c4dba8e16de6b86c75fbdeba29a96bd212c22d17fd",
-   "english_sha256_crlf": "a112a77aee0ae45ef0b3ed901a09e558ca9e43c4b828e818270c7e1cae9e74b5",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "generar_piloto_ninebus.py",
-   "original_path": "ninebus/generar_piloto_ninebus.py",
-   "original_sha256": "22b1faeb4fa6f807b0070abc2689cd03bf9f8ed3cafb96ab2875e120f2e8da5a",
-   "original_sha256_lf": "22b1faeb4fa6f807b0070abc2689cd03bf9f8ed3cafb96ab2875e120f2e8da5a",
-   "english_path": "pipeline/generate_reference_pilot.py",
-   "english_sha256": "ca7516c01bd8d9a5639b32fe033725e1aaad97a148689d60d511e2834418cc19",
-   "english_sha256_crlf": "7340bb53371afee719b14330929b4a37838c052467257a6097e42f913141862f",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "generar_matriz_z3_ninebus.py",
-   "original_path": "ninebus/generar_matriz_z3_ninebus.py",
-   "original_sha256": "27bff7f1891bf9b06785920ab3de6ac3c6950e379190ace62fcba23e3ad32bc3",
-   "original_sha256_lf": "27bff7f1891bf9b06785920ab3de6ac3c6950e379190ace62fcba23e3ad32bc3",
-   "english_path": "pipeline/generate_event_matrix.py",
-   "english_sha256": "9726d544adfe19b499fffc8907abae231f215de71a1688bba00e601afd7dc8a5",
-   "english_sha256_crlf": "e456cf2db3285adc150ea630aa7faf26d847274a70fae36636ebf4c60bbcccc9",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "generar_matriz_red_ninebus.py",
-   "original_path": "ninebus/generar_matriz_red_ninebus.py",
-   "original_sha256": "d2bb841293637bf994262626efbffb1d7b2075328c42d30c08ef2daa4769f0e8",
-   "original_sha256_lf": "0185d48012dd87c95339d51313835efb359a8eeb83afc1e81d3d4424c53cf7fc",
-   "english_path": "pipeline/generate_network_variants.py",
-   "english_sha256": "bf94115276bdb6cecdf9ed427ab593eac18f1476e3ae0b4a5a901d8abacbe0f2",
-   "english_sha256_crlf": "48524f22e370fce7d8d5f8b4a85a0052b11a1daaa81f96a8d4f26b4c223464d9",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "rx_piloto_ninebus.py",
-   "original_path": "ninebus/rx_piloto_ninebus.py",
-   "original_sha256": "907edc02a97f0be546dd6457af9343f31cd2c56adf41cc41ee488bbd9c2e2f11",
-   "original_sha256_lf": "907edc02a97f0be546dd6457af9343f31cd2c56adf41cc41ee488bbd9c2e2f11",
-   "english_path": "pipeline/reference_relay.py",
-   "english_sha256": "54d9e16c88e928254615b07d2a242c6f1432663cfa778fc9bfdcc23c2abdb2ea",
-   "english_sha256_crlf": "1f2b4da22e9cb3681306eb232f2df258b50e209c5d77e0be4c509f3372950bd0",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "analizar_matriz_z3_ninebus.py",
-   "original_path": "ninebus/analizar_matriz_z3_ninebus.py",
-   "original_sha256": "2420c3f01de9d7d82c7c98dab80b42f3cf765f5eb895922006ab448466c5cb8f",
-   "original_sha256_lf": "2420c3f01de9d7d82c7c98dab80b42f3cf765f5eb895922006ab448466c5cb8f",
-   "english_path": "pipeline/analyze_event_matrix.py",
-   "english_sha256": "7dc96b640f6fd0aa284d5046fa948409c3a222d16fd670953e9e5834089955f9",
-   "english_sha256_crlf": "26a8715fff5cc07e8f87730cc4cd1a2ff4f2acc96526f3ebad812b1f4c6d994d",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "comparar_matriz_bera.py",
-   "original_path": "ninebus/comparar_matriz_bera.py",
-   "original_sha256": "9161fa9461ce764b9a4d9a50b6ea1199cd020fb6162b769b50aab4bfeb89b73a",
-   "original_sha256_lf": "9161fa9461ce764b9a4d9a50b6ea1199cd020fb6162b769b50aab4bfeb89b73a",
-   "english_path": "pipeline/compare_pilot_with_reference.py",
-   "english_sha256": "b6e9dd6206a8c06da0895bbbc0ab2768f56662ac6ba06e925b50f3d5a5c4fee8",
-   "english_sha256_crlf": "de25092cefd50617bd53fc2fb7960be8ce302c161c5517cf4a4c8f5c8f286949",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "explorar_windfarm_dataset.py",
-   "original_path": "dataset_bera/explorar_windfarm_dataset.py",
-   "original_sha256": "13db5b9dcf5a2ae1fab198e6cfad8271b393cf4534aaf88215bf0f8f9ab8e766",
-   "original_sha256_lf": "f654400e31f49dbdcde02bbb16e61b206b441232425eeb3faad9229a08a1c045",
-   "english_path": "reference_dataset/explore_reference_dataset.py",
-   "english_sha256": "c0efebcbbdb0bc4dc297288f910e3d06d054d21b680f64235aa7bac57065d919",
-   "english_sha256_crlf": "0da689c9dcdf277be424cb103a63bf1c9e9ec5d7c02040896fae1bc30e5d4b8b",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "nucleo.py",
-   "original_path": "validacion_rele/nucleo.py",
-   "original_sha256": "c5e86f520353e8d89968b0ead848c96ac091eb4c6035cf52bd0ea1115d7516cd",
-   "original_sha256_lf": "c5e86f520353e8d89968b0ead848c96ac091eb4c6035cf52bd0ea1115d7516cd",
-   "english_path": "relay_validation/core.py",
-   "english_sha256": "49d5cd8e2f0aeb483f0e195a52a672034430c8468812d2708623d36c78663e19",
-   "english_sha256_crlf": "fb7cd51a1c8d8c2527c39b5e18b3882b96236cc1b59dfd7f34e6fa8c6af53559",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "reprocesar.py",
-   "original_path": "validacion_rele/reprocesar.py",
-   "original_sha256": "e4b91770411cb28249cf2af509ead646c292cd69255cb766b1d1e172b7e0b317",
-   "original_sha256_lf": "e4b91770411cb28249cf2af509ead646c292cd69255cb766b1d1e172b7e0b317",
-   "english_path": "relay_validation/reprocess.py",
-   "english_sha256": "00b6411dd0fe0a0584368c1c9a06d5045988629d6e96dec3620078c13542a6af",
-   "english_sha256_crlf": "5143991640c30a85ea5c81efc0c8e650ba3fc3e09448934923a4f301c071b7f3",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "resumir.py",
-   "original_path": "validacion_rele/resumir.py",
-   "original_sha256": "fea7607e7815333bea070840d24979addae623d5c928e24bf6b2dbd6c0e3ecfe",
-   "original_sha256_lf": "fea7607e7815333bea070840d24979addae623d5c928e24bf6b2dbd6c0e3ecfe",
-   "english_path": "relay_validation/summarize.py",
-   "english_sha256": "42b1bca98044c0369851d6b700450b29e151002aa9d363e3963b011569802c52",
-   "english_sha256_crlf": "e1754b0eb69b19dab2906405b4668841329925a862b3e8446b932516bc64146f",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "unir_lotes.py",
-   "original_path": "validacion_rele/unir_lotes.py",
-   "original_sha256": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
-   "original_sha256_lf": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
-   "english_path": "relay_validation/merge_batches.py",
-   "english_sha256": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
-   "english_sha256_crlf": "d4fc73256b6d86b234b908cbcc8b2d330647f7530defd894aee45f32658b0d10",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "informe.py",
-   "original_path": "validacion_rele/informe.py",
-   "original_sha256": "e073a6c807cf2d0bd055cb10fd8d82693bd0ae8bcb9b6348014ef4bdd23303e3",
-   "original_sha256_lf": "e073a6c807cf2d0bd055cb10fd8d82693bd0ae8bcb9b6348014ef4bdd23303e3",
-   "english_path": "relay_validation/report.py",
-   "english_sha256": "e670500a5332df26dc5f12b76f98cd14a515073b27e9fb60b55d054d6786906d",
-   "english_sha256_crlf": "97c808bccaaa09b659d24bcd01da91574b70124328d47f5fa5675b33032de981",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "cuaderno.py",
-   "original_path": "validacion_rele/cuaderno.py",
-   "original_sha256": "ad914320c84e27b65e717305160596a818d53c0c9a5befff492446568bc5b304",
-   "original_sha256_lf": "ad914320c84e27b65e717305160596a818d53c0c9a5befff492446568bc5b304",
-   "english_path": "relay_validation/notebook_runner.py",
-   "english_sha256": "8de899622e0928c46296b0aca70ad3e41ecdbabaf18e9e5c4492ac253a9ce970",
-   "english_sha256_crlf": "b75391efb1ec8880373ca1f6a47f7660fbc3b46be64289afd6fe80f9419e83d7",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "figura_diagnostico.py",
-   "original_path": "validacion_rele/figura_diagnostico.py",
-   "original_sha256": "aa44d80e3a05ee5cd4eddebd5a1b95aa5128b6c3413b0bd9520580b90df7904e",
-   "original_sha256_lf": "aa44d80e3a05ee5cd4eddebd5a1b95aa5128b6c3413b0bd9520580b90df7904e",
-   "english_path": "relay_validation/diagnostic_figure.py",
-   "english_sha256": "5e906577712dcf64569ebf3978fe8bf1635c822820137fe0b72f78dd02b9cd63",
-   "english_sha256_crlf": "e07e7c6bab59a26b1d30023b181b6b238dec6e3643340753cf8f61ee75b6f66b",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "cerrar_entrega.py",
-   "original_path": "validacion_rele/cerrar_entrega.py",
-   "original_sha256": "f5a56a39dbebe4fbed91b9c1f3ee39de8dda19339c78649a133d4fa83dfaabf6",
-   "original_sha256_lf": "f5a56a39dbebe4fbed91b9c1f3ee39de8dda19339c78649a133d4fa83dfaabf6",
-   "english_path": "relay_validation/finalize_delivery.py",
-   "english_sha256": "72aa6fea6edc25f12ca9b2972b83d29b36dbd099524a9702f6c1aaac6c192414",
-   "english_sha256_crlf": "c6eedf043e20e781cae467a22ec75416ea74de5af615a79d335c79d39d853d68",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "test_nucleo.py",
-   "original_path": "validacion_rele/test_nucleo.py",
-   "original_sha256": "c554c757c5f5c4fdc72558929e8132eaf65e9d42a680703e8873d7d226f43ab3",
-   "original_sha256_lf": "c554c757c5f5c4fdc72558929e8132eaf65e9d42a680703e8873d7d226f43ab3",
-   "english_path": "relay_validation/test_core.py",
-   "english_sha256": "63ac9570f6471a0eb6ac1c55bef82cd1738877809bb01fabbb198ecacd498f24",
-   "english_sha256_crlf": "f23e25c67beb95b58d79c56ba4ce0ee3fa9af6e2ae850c040f4dbb7c01fc5abb",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "test_integracion.py",
-   "original_path": "validacion_rele/test_integracion.py",
-   "original_sha256": "de77138886c3888f3d3be7af133c59fcd85a090ca15325432ee30e23af5edcf1",
-   "original_sha256_lf": "de77138886c3888f3d3be7af133c59fcd85a090ca15325432ee30e23af5edcf1",
-   "english_path": "relay_validation/test_integration.py",
-   "english_sha256": "41de91418804e0045e3dc7ea686f44ee734f51773167b0419049620c3e7ebf26",
-   "english_sha256_crlf": "edbb00146fdaf8e8f9aca336bad87adf4a74423f5551c07398cc6331bf75ce61",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "puertas.py",
-   "original_path": "certificacion/puertas.py",
-   "original_sha256": "7ea78a255904514421b1964701b96a6bad50ff088724ba6b9b7a9a6333c1e2b6",
-   "original_sha256_lf": "7ea78a255904514421b1964701b96a6bad50ff088724ba6b9b7a9a6333c1e2b6",
-   "english_path": "verification/checks.py",
-   "english_sha256": "66c4bd0fcabf2ab66df0cfd5fea1f143035e24a48070a60c26e11fea3964d219",
-   "english_sha256_crlf": "0fd74c718f0743d7dcb7608dff2c4f73a9bfa34313e45c4ea4f76dcad0af4fa7",
-   "structural_diffs_expected": 1,
-   "deliberate_changes": "G8 accepts the English translation of each source of the integral manifest (functions mapa_traduccion, fuente_equivalente, huellas_canonicas); VERSION 1.9 -> 1.10"
-  },
-  {
-   "original_name": "validacion_util.py",
-   "original_path": "certificacion/validacion_util.py",
-   "original_sha256": "3b6860bf0cce25fd1f43e154a369e443c48bfa3feaa6ceae1d1724d04fa65bc9",
-   "original_sha256_lf": "3b6860bf0cce25fd1f43e154a369e443c48bfa3feaa6ceae1d1724d04fa65bc9",
-   "english_path": "verification/validation_utils.py",
-   "english_sha256": "4e056a509d503b525558409347205d1b0c1748bf03ceecff2d70f60a0cf7f672",
-   "english_sha256_crlf": "2ac52146414a61d80a06c6a9eb958d52e454a0c504da4995e982676b4bbd3f78",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "test_puertas.py",
-   "original_path": "certificacion/test_puertas.py",
-   "original_sha256": "0a86a56f47fb62cb390b239e66aae4b94d142488e1f399a20bd9ac00766f579c",
-   "original_sha256_lf": "0a86a56f47fb62cb390b239e66aae4b94d142488e1f399a20bd9ac00766f579c",
-   "english_path": "verification/test_checks.py",
-   "english_sha256": "6737a4088810e815b7e6c84ab0072377641698174467f6f4f165a38de03dfa26",
-   "english_sha256_crlf": "4b692ce740d915d2077283eda18ec83754399c1d4f76193a0b770fcb3090cd9a",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "construir_notebook.py",
-   "original_path": "certificacion/construir_notebook.py",
-   "original_sha256": "4e33c9634ac223e4d52c570dc4a7f951ea3d7905ae90a57542cdd9b6b2ce4692",
-   "original_sha256_lf": "4e33c9634ac223e4d52c570dc4a7f951ea3d7905ae90a57542cdd9b6b2ce4692",
-   "english_path": "verification/build_notebook.py",
-   "english_sha256": "1587979468167d9b6374e3f69728be924c7e3a23f8539b7ffec9f2428c664343",
-   "english_sha256_crlf": "bd9ea2ea249f9cab9a29f84a918cd6fb5c3e9787d085fa68ed320412d27d7cf3",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "generar_validacion_ninebus.py",
-   "original_path": "certificacion/generar_validacion_ninebus.py",
-   "original_sha256": "295ffc52ce783867cd65b99c8e2c855b83539b718a837d1c54455af790ee60be",
-   "original_sha256_lf": "295ffc52ce783867cd65b99c8e2c855b83539b718a837d1c54455af790ee60be",
-   "english_path": "verification/generate_validation_runs.py",
-   "english_sha256": "aeee2e23e2032cab71ed2b53cd082abb53d35a87262cf64d5326377a8f9382cf",
-   "english_sha256_crlf": "25257a92d2131c7b1c1c96b0dc466c3400f38c9555bb0c3a58e31542a0a15a8d",
-   "structural_diffs_expected": 2,
-   "deliberate_changes": "SHA_GENERADOR accepts the original and the English campaign generator; VERSION 1.9 -> 1.10"
-  },
-  {
-   "original_name": "manifiesto_paquete.py",
-   "original_path": "certificacion/manifiesto_paquete.py",
-   "original_sha256": "4e35780c5edeacb2a6f43011f1ebefd5a0377d1faeb91fe32aa3e70f9eca402d",
-   "original_sha256_lf": "4e35780c5edeacb2a6f43011f1ebefd5a0377d1faeb91fe32aa3e70f9eca402d",
-   "english_path": "verification/package_manifest.py",
-   "english_sha256": "a08f24d07d5386ac8f420fe8854f29c042aaa664f4c8142287c7fa559bf9470d",
-   "english_sha256_crlf": "346a711fcd42f565da5383e21d690a3478817b08413c45a367cf539410f74ef0",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "analizar_convergencia_fina.py",
-   "original_path": "certificacion/analizar_convergencia_fina.py",
-   "original_sha256": "defbef8443ef41aee3d515ffcf704718a6077ac4819ca2eb236257197854381d",
-   "original_sha256_lf": "defbef8443ef41aee3d515ffcf704718a6077ac4819ca2eb236257197854381d",
-   "english_path": "verification/analyze_fine_convergence.py",
-   "english_sha256": "135b08f12702f712bd121c3cb38a84d730deebd425c72d983cf946c39e0bd796",
-   "english_sha256_crlf": "265ce637f4468f2458cdd54e0f07cfc59a8b756a355b3866ace0640b2842e91c",
-   "structural_diffs_expected": 0
-  },
-  {
-   "original_name": "Explorar_Dataset_WindFarm_Bera_v5.ipynb",
-   "original_path": "dataset_bera/Explorar_Dataset_WindFarm_Bera_v5.ipynb",
-   "original_sha256": "e4183d981a0a7723781176e12b0e6513db57b498615ba62aeac491f3c4affb03",
-   "original_sha256_lf": "e4183d981a0a7723781176e12b0e6513db57b498615ba62aeac491f3c4affb03",
-   "english_path": "reference_dataset/label_reference_dataset.ipynb",
-   "english_sha256": "c15e14ea020674fc6a4be1df252d1ecdc5a6da5038aee8745ca1bcba6cbff628",
-   "english_sha256_crlf": "8f0156a535ba408d91e4030f23d8b84deae28d4e8035feaf047d0703b09c417c",
-   "structural_diffs_expected": 0,
-   "note": "code cells compared; markdown translated; outputs removed"
-  },
-  {
-   "original_name": "Indice_Maestro_Etapa1.ipynb",
-   "original_path": "dataset_bera/Indice_Maestro_Etapa1.ipynb",
-   "original_sha256": "a1845a5706de60975216fe2ad1adcb0d15a11f39bc18c05238b0b4bb5ab61bad",
-   "original_sha256_lf": "a1845a5706de60975216fe2ad1adcb0d15a11f39bc18c05238b0b4bb5ab61bad",
-   "english_path": "reference_dataset/build_master_index.ipynb",
-   "english_sha256": "665977ed7a7be0ffc25aae896f6692298344a340daef4966045a24b11bce758a",
-   "english_sha256_crlf": "4429888eef755f6a6a71c57c7db7dd12fc6f394b1827f48f5d4eeba54711ad78",
-   "structural_diffs_expected": 0,
-   "note": "code cells compared; markdown translated; outputs removed"
-  },
-  {
-   "original_name": "Consolidar_Dataset_Bera_v2.ipynb",
-   "original_path": "dataset_bera/Consolidar_Dataset_Bera_v2.ipynb",
-   "original_sha256": "b34b85d4cd99876e66c8b6da92f5e10219a57cae169206a201b11fae71ce274f",
-   "original_sha256_lf": "b34b85d4cd99876e66c8b6da92f5e10219a57cae169206a201b11fae71ce274f",
-   "english_path": "reference_dataset/consolidate_reference_dataset.ipynb",
-   "english_sha256": "2798d8bc11096d20b9e22aef7657a280f34c477dc43b8071e9ff727529490981",
-   "english_sha256_crlf": "20662ebe1ce1ef72777df8cce7eefd2321c43297089e6132a4662d396ed13a9c",
-   "structural_diffs_expected": 0,
-   "note": "code cells compared; markdown translated; outputs removed"
-  }
- ]
+  "files": [
+    {
+      "original_name": "inventario_9barras_emt.py",
+      "original_path": "ninebus/inventario_9barras_emt.py",
+      "original_sha256": "e4565790ed008f425c7e5209031d4d7d36c828f6f339504a1041ae86651f3c00",
+      "original_sha256_lf": "31d5f321fb6cb01a2c264ff9facac243b82420d2c2379aa9e09819910dbed8d1",
+      "english_path": "pipeline/inventory_ninebus_emt.py",
+      "english_sha256": "dbf9c76ec161f1d74737bdaad8a57a8b8490b8e2008a41b94f24864066e5880c",
+      "english_sha256_crlf": "848b2f7a33b13030949da312f7b47c2f08c27b7156787ae69d11260523a4ab7b",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "ajustar_ninebus_50hz_bera.py",
+      "original_path": "ninebus/ajustar_ninebus_50hz_bera.py",
+      "original_sha256": "8cc0b655a05af9ac8305996656d83ac266697210cd16ca96436073949d5f6bb1",
+      "original_sha256_lf": "0cfe77f63c36eada1d222260d164ac806637ee32bdd3cc47ddd796f723257f34",
+      "english_path": "pipeline/adapt_ninebus_50hz.py",
+      "english_sha256": "c76fbdb5ca7d2baba35f37afd0cd3d023940620234937a12568def3872dd1a46",
+      "english_sha256_crlf": "0c59651a80ea6c5ed5c1c60f1652afba62de5fc036ce52f7b5005c9d5a3daec4",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "ajustar_ninebus_z0_longitudes.py",
+      "original_path": "ninebus/ajustar_ninebus_z0_longitudes.py",
+      "original_sha256": "404f876b5425aebff91696600ccb53dfb388b7e46c3db91959ac2adf224db889",
+      "original_sha256_lf": "c6296ac10c2637af4b76559a7ea8109911586346b24e6a0df163b8a29356fea3",
+      "english_path": "pipeline/set_line_lengths_z0.py",
+      "english_sha256": "5415a117e0f6363977f7c840c0294e205200f61c642a61a19e2dc8b7cab6046b",
+      "english_sha256_crlf": "8b6a89e41573e3eef09a6ba1ba8f47b45d1d908db39fc0f3e2bf07c7475f11ca",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "validar_parque_ninebus.py",
+      "original_path": "ninebus/validar_parque_ninebus.py",
+      "original_sha256": "d6ed52e2e5eea92ba8bdaf62cef01ff69d3a25d4f38b4d112700a2afbea279a2",
+      "original_sha256_lf": "20bdb1616a01f838ac77d398abd4ec438239df130908e0bac12db7a9ecafa6d3",
+      "english_path": "pipeline/validate_wind_farm.py",
+      "english_sha256": "53e9c155860281b97828d85922266ff1a3d8dda08639f698983703431bf16cdb",
+      "english_sha256_crlf": "58eb13e48b9df14b1a0b5c75b469d8abe2967faf067c0bcbeee0a224f6a82053",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "validar_ninebus_emt.py",
+      "original_path": "ninebus/validar_ninebus_emt.py",
+      "original_sha256": "7fb263ab3fc3700278e6bcaf6021da955086f4799f98017609429d8d4ab06421",
+      "original_sha256_lf": "3781c88f521a38b05d175b138d001c656234b13ca37f508efee0b7625eca65c1",
+      "english_path": "pipeline/validate_emt_setup.py",
+      "english_sha256": "cb78a4c66c1e6133edd9467bba33754c79d06c9e2eb3a130dbd6c5c9cee63599",
+      "english_sha256_crlf": "819fb5155efcda9c629534d094eb6bd58284b46ad99b1b58c1abe18787921720",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "calibrar_potencia_bera.py",
+      "original_path": "ninebus/calibrar_potencia_bera.py",
+      "original_sha256": "173ef9bfdbbdf1fe55680d2a653f1634940f432a1a750fb561cadaec1428b49d",
+      "original_sha256_lf": "69162886e198460e959bb3d5b191b0ae5c32c173a97434d3a8a9969e44defa8e",
+      "english_path": "pipeline/fit_farm_power.py",
+      "english_sha256": "e7c0bc6845dfa6fea2f313a5b16ac26aabfbf06a8a0328b6f2eb2f5bfdac0311",
+      "english_sha256_crlf": "f6d7daaaeca74530b7174460254d11295fa05bed44e03e8b474d6852c16c8627",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "escenario_red_ninebus.py",
+      "original_path": "ninebus/escenario_red_ninebus.py",
+      "original_sha256": "2e36126e8f8178699a7fb9453cf91d29cd05395f2e97044dc1699705b1291c14",
+      "original_sha256_lf": "fda223d48c87e5510d00a0ea3bc10ed4bea5b0d299d60ee0c9640a7e92cd8038",
+      "english_path": "pipeline/grid_scenario.py",
+      "english_sha256": "f528ba1565b3e8bf4bf66f3678bed3f3bf4ac0cb7e4a12889c61bf58962ad474",
+      "english_sha256_crlf": "444a146c7220346d040059eb8329d3411b3f227fd91cad3e0b104ae586132b83",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "fallas_bera_ninebus.py",
+      "original_path": "ninebus/fallas_bera_ninebus.py",
+      "original_sha256": "ad9155cb2cf5aaa8dab90545e74ca5400c14d61dd68ec9e1fc18d48d1f6f6bc9",
+      "original_sha256_lf": "1b61a290fd300f8bffb8a6a4c7157d9dbf432c85421a85f75cd4d6a82d63c988",
+      "english_path": "pipeline/compare_faults_with_reference.py",
+      "english_sha256": "335035dd99e4b76a9155ee163fb96e07ef465967446e265a3da87ff56530de5d",
+      "english_sha256_crlf": "ee8aa48b85968306ebbd8c9b3163bbc7bc69fcc3fac964105a81beb573cb1ed8",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "probar_crowbar_unico_ninebus.py",
+      "original_path": "ninebus/probar_crowbar_unico_ninebus.py",
+      "original_sha256": "8511ff0465e9262ee5f4b8ef05bfb143fdb1a1fbcac719d1e41d681d0ba3a309",
+      "original_sha256_lf": "8511ff0465e9262ee5f4b8ef05bfb143fdb1a1fbcac719d1e41d681d0ba3a309",
+      "english_path": "pipeline/fit_crowbar_rule.py",
+      "english_sha256": "3261aeb4f0bd0f07579d2490c5493ac953436ae0cfaa2eb33df9d80e175ac86e",
+      "english_sha256_crlf": "5bf849cfedafe69da92707ddd67bddc6c93323e3698e430716daaa60713c0980",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "aplicar_calibracion_ninebus.py",
+      "original_path": "ninebus/aplicar_calibracion_ninebus.py",
+      "original_sha256": "6a3f35637058238676c0d355eaa30e021f378227442c9d1e3af418866debe99c",
+      "original_sha256_lf": "6a3f35637058238676c0d355eaa30e021f378227442c9d1e3af418866debe99c",
+      "english_path": "pipeline/apply_fitted_parameters.py",
+      "english_sha256": "de82d16c22e7ce486f8943c4dba8e16de6b86c75fbdeba29a96bd212c22d17fd",
+      "english_sha256_crlf": "a112a77aee0ae45ef0b3ed901a09e558ca9e43c4b828e818270c7e1cae9e74b5",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "generar_piloto_ninebus.py",
+      "original_path": "ninebus/generar_piloto_ninebus.py",
+      "original_sha256": "22b1faeb4fa6f807b0070abc2689cd03bf9f8ed3cafb96ab2875e120f2e8da5a",
+      "original_sha256_lf": "22b1faeb4fa6f807b0070abc2689cd03bf9f8ed3cafb96ab2875e120f2e8da5a",
+      "english_path": "pipeline/generate_reference_pilot.py",
+      "english_sha256": "ca7516c01bd8d9a5639b32fe033725e1aaad97a148689d60d511e2834418cc19",
+      "english_sha256_crlf": "7340bb53371afee719b14330929b4a37838c052467257a6097e42f913141862f",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "generar_matriz_z3_ninebus.py",
+      "original_path": "ninebus/generar_matriz_z3_ninebus.py",
+      "original_sha256": "27bff7f1891bf9b06785920ab3de6ac3c6950e379190ace62fcba23e3ad32bc3",
+      "original_sha256_lf": "27bff7f1891bf9b06785920ab3de6ac3c6950e379190ace62fcba23e3ad32bc3",
+      "english_path": "pipeline/generate_event_matrix.py",
+      "english_sha256": "9726d544adfe19b499fffc8907abae231f215de71a1688bba00e601afd7dc8a5",
+      "english_sha256_crlf": "e456cf2db3285adc150ea630aa7faf26d847274a70fae36636ebf4c60bbcccc9",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "generar_matriz_red_ninebus.py",
+      "original_path": "ninebus/generar_matriz_red_ninebus.py",
+      "original_sha256": "d2bb841293637bf994262626efbffb1d7b2075328c42d30c08ef2daa4769f0e8",
+      "original_sha256_lf": "0185d48012dd87c95339d51313835efb359a8eeb83afc1e81d3d4424c53cf7fc",
+      "english_path": "pipeline/generate_network_variants.py",
+      "english_sha256": "bf94115276bdb6cecdf9ed427ab593eac18f1476e3ae0b4a5a901d8abacbe0f2",
+      "english_sha256_crlf": "48524f22e370fce7d8d5f8b4a85a0052b11a1daaa81f96a8d4f26b4c223464d9",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "rx_piloto_ninebus.py",
+      "original_path": "ninebus/rx_piloto_ninebus.py",
+      "original_sha256": "907edc02a97f0be546dd6457af9343f31cd2c56adf41cc41ee488bbd9c2e2f11",
+      "original_sha256_lf": "907edc02a97f0be546dd6457af9343f31cd2c56adf41cc41ee488bbd9c2e2f11",
+      "english_path": "pipeline/reference_relay.py",
+      "english_sha256": "54d9e16c88e928254615b07d2a242c6f1432663cfa778fc9bfdcc23c2abdb2ea",
+      "english_sha256_crlf": "1f2b4da22e9cb3681306eb232f2df258b50e209c5d77e0be4c509f3372950bd0",
+      "structural_diffs_expected": 0,
+      "v1_1_sha256": "aa3ecb8df1aacdf02175361aaf0159a8dbc9e378e6afc9a9584a3cd6a5cc9163",
+      "v1_1_sha256_crlf": "e04275ea9efe546b823863b5b9489f4fabc4715a665fdfed6b22288b7d9f0fb9"
+    },
+    {
+      "original_name": "analizar_matriz_z3_ninebus.py",
+      "original_path": "ninebus/analizar_matriz_z3_ninebus.py",
+      "original_sha256": "2420c3f01de9d7d82c7c98dab80b42f3cf765f5eb895922006ab448466c5cb8f",
+      "original_sha256_lf": "2420c3f01de9d7d82c7c98dab80b42f3cf765f5eb895922006ab448466c5cb8f",
+      "english_path": "pipeline/analyze_event_matrix.py",
+      "english_sha256": "7dc96b640f6fd0aa284d5046fa948409c3a222d16fd670953e9e5834089955f9",
+      "english_sha256_crlf": "26a8715fff5cc07e8f87730cc4cd1a2ff4f2acc96526f3ebad812b1f4c6d994d",
+      "structural_diffs_expected": 0,
+      "v1_1_sha256": "2ec38d781113eb0e1efe47816d708f0cd58af446b627ce790da7d8dd6141b19f",
+      "v1_1_sha256_crlf": "fd45401579d957d72a0d7e49b505fa8210b36d0419b3a647b9556c55faa6bf0f"
+    },
+    {
+      "original_name": "comparar_matriz_bera.py",
+      "original_path": "ninebus/comparar_matriz_bera.py",
+      "original_sha256": "9161fa9461ce764b9a4d9a50b6ea1199cd020fb6162b769b50aab4bfeb89b73a",
+      "original_sha256_lf": "9161fa9461ce764b9a4d9a50b6ea1199cd020fb6162b769b50aab4bfeb89b73a",
+      "english_path": "pipeline/compare_pilot_with_reference.py",
+      "english_sha256": "b6e9dd6206a8c06da0895bbbc0ab2768f56662ac6ba06e925b50f3d5a5c4fee8",
+      "english_sha256_crlf": "de25092cefd50617bd53fc2fb7960be8ce302c161c5517cf4a4c8f5c8f286949",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "explorar_windfarm_dataset.py",
+      "original_path": "dataset_bera/explorar_windfarm_dataset.py",
+      "original_sha256": "13db5b9dcf5a2ae1fab198e6cfad8271b393cf4534aaf88215bf0f8f9ab8e766",
+      "original_sha256_lf": "f654400e31f49dbdcde02bbb16e61b206b441232425eeb3faad9229a08a1c045",
+      "english_path": "reference_dataset/explore_reference_dataset.py",
+      "english_sha256": "c0efebcbbdb0bc4dc297288f910e3d06d054d21b680f64235aa7bac57065d919",
+      "english_sha256_crlf": "0da689c9dcdf277be424cb103a63bf1c9e9ec5d7c02040896fae1bc30e5d4b8b",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "nucleo.py",
+      "original_path": "validacion_rele/nucleo.py",
+      "original_sha256": "c5e86f520353e8d89968b0ead848c96ac091eb4c6035cf52bd0ea1115d7516cd",
+      "original_sha256_lf": "c5e86f520353e8d89968b0ead848c96ac091eb4c6035cf52bd0ea1115d7516cd",
+      "english_path": "relay_validation/core.py",
+      "english_sha256": "49d5cd8e2f0aeb483f0e195a52a672034430c8468812d2708623d36c78663e19",
+      "english_sha256_crlf": "fb7cd51a1c8d8c2527c39b5e18b3882b96236cc1b59dfd7f34e6fa8c6af53559",
+      "structural_diffs_expected": 0,
+      "v1_1_sha256": "49d5cd8e2f0aeb483f0e195a52a672034430c8468812d2708623d36c78663e19",
+      "v1_1_sha256_crlf": "fb7cd51a1c8d8c2527c39b5e18b3882b96236cc1b59dfd7f34e6fa8c6af53559"
+    },
+    {
+      "original_name": "reprocesar.py",
+      "original_path": "validacion_rele/reprocesar.py",
+      "original_sha256": "e4b91770411cb28249cf2af509ead646c292cd69255cb766b1d1e172b7e0b317",
+      "original_sha256_lf": "e4b91770411cb28249cf2af509ead646c292cd69255cb766b1d1e172b7e0b317",
+      "english_path": "relay_validation/reprocess.py",
+      "english_sha256": "00b6411dd0fe0a0584368c1c9a06d5045988629d6e96dec3620078c13542a6af",
+      "english_sha256_crlf": "5143991640c30a85ea5c81efc0c8e650ba3fc3e09448934923a4f301c071b7f3",
+      "structural_diffs_expected": 0,
+      "v1_1_sha256": "5a56fbb314475ed0a91301e85f0ea2e5511d835b7f67b299361678a358f40dde",
+      "v1_1_sha256_crlf": "382c71e6d64cf607c7910e831841d85e8a23efe7ab4fdcdadff5ab0fde3dc18f"
+    },
+    {
+      "original_name": "resumir.py",
+      "original_path": "validacion_rele/resumir.py",
+      "original_sha256": "fea7607e7815333bea070840d24979addae623d5c928e24bf6b2dbd6c0e3ecfe",
+      "original_sha256_lf": "fea7607e7815333bea070840d24979addae623d5c928e24bf6b2dbd6c0e3ecfe",
+      "english_path": "relay_validation/summarize.py",
+      "english_sha256": "42b1bca98044c0369851d6b700450b29e151002aa9d363e3963b011569802c52",
+      "english_sha256_crlf": "e1754b0eb69b19dab2906405b4668841329925a862b3e8446b932516bc64146f",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "unir_lotes.py",
+      "original_path": "validacion_rele/unir_lotes.py",
+      "original_sha256": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
+      "original_sha256_lf": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
+      "english_path": "relay_validation/merge_batches.py",
+      "english_sha256": "f267d49882b0f770a8dfd3581a1640bf45756a4b3a8dd87b88a2f98db852c62f",
+      "english_sha256_crlf": "d4fc73256b6d86b234b908cbcc8b2d330647f7530defd894aee45f32658b0d10",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "informe.py",
+      "original_path": "validacion_rele/informe.py",
+      "original_sha256": "e073a6c807cf2d0bd055cb10fd8d82693bd0ae8bcb9b6348014ef4bdd23303e3",
+      "original_sha256_lf": "e073a6c807cf2d0bd055cb10fd8d82693bd0ae8bcb9b6348014ef4bdd23303e3",
+      "english_path": "relay_validation/report.py",
+      "english_sha256": "e670500a5332df26dc5f12b76f98cd14a515073b27e9fb60b55d054d6786906d",
+      "english_sha256_crlf": "97c808bccaaa09b659d24bcd01da91574b70124328d47f5fa5675b33032de981",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "cuaderno.py",
+      "original_path": "validacion_rele/cuaderno.py",
+      "original_sha256": "ad914320c84e27b65e717305160596a818d53c0c9a5befff492446568bc5b304",
+      "original_sha256_lf": "ad914320c84e27b65e717305160596a818d53c0c9a5befff492446568bc5b304",
+      "english_path": "relay_validation/notebook_runner.py",
+      "english_sha256": "8de899622e0928c46296b0aca70ad3e41ecdbabaf18e9e5c4492ac253a9ce970",
+      "english_sha256_crlf": "b75391efb1ec8880373ca1f6a47f7660fbc3b46be64289afd6fe80f9419e83d7",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "figura_diagnostico.py",
+      "original_path": "validacion_rele/figura_diagnostico.py",
+      "original_sha256": "aa44d80e3a05ee5cd4eddebd5a1b95aa5128b6c3413b0bd9520580b90df7904e",
+      "original_sha256_lf": "aa44d80e3a05ee5cd4eddebd5a1b95aa5128b6c3413b0bd9520580b90df7904e",
+      "english_path": "relay_validation/diagnostic_figure.py",
+      "english_sha256": "5e906577712dcf64569ebf3978fe8bf1635c822820137fe0b72f78dd02b9cd63",
+      "english_sha256_crlf": "e07e7c6bab59a26b1d30023b181b6b238dec6e3643340753cf8f61ee75b6f66b",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "cerrar_entrega.py",
+      "original_path": "validacion_rele/cerrar_entrega.py",
+      "original_sha256": "f5a56a39dbebe4fbed91b9c1f3ee39de8dda19339c78649a133d4fa83dfaabf6",
+      "original_sha256_lf": "f5a56a39dbebe4fbed91b9c1f3ee39de8dda19339c78649a133d4fa83dfaabf6",
+      "english_path": "relay_validation/finalize_delivery.py",
+      "english_sha256": "72aa6fea6edc25f12ca9b2972b83d29b36dbd099524a9702f6c1aaac6c192414",
+      "english_sha256_crlf": "c6eedf043e20e781cae467a22ec75416ea74de5af615a79d335c79d39d853d68",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "test_nucleo.py",
+      "original_path": "validacion_rele/test_nucleo.py",
+      "original_sha256": "c554c757c5f5c4fdc72558929e8132eaf65e9d42a680703e8873d7d226f43ab3",
+      "original_sha256_lf": "c554c757c5f5c4fdc72558929e8132eaf65e9d42a680703e8873d7d226f43ab3",
+      "english_path": "relay_validation/test_core.py",
+      "english_sha256": "63ac9570f6471a0eb6ac1c55bef82cd1738877809bb01fabbb198ecacd498f24",
+      "english_sha256_crlf": "f23e25c67beb95b58d79c56ba4ce0ee3fa9af6e2ae850c040f4dbb7c01fc5abb",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "test_integracion.py",
+      "original_path": "validacion_rele/test_integracion.py",
+      "original_sha256": "de77138886c3888f3d3be7af133c59fcd85a090ca15325432ee30e23af5edcf1",
+      "original_sha256_lf": "de77138886c3888f3d3be7af133c59fcd85a090ca15325432ee30e23af5edcf1",
+      "english_path": "relay_validation/test_integration.py",
+      "english_sha256": "41de91418804e0045e3dc7ea686f44ee734f51773167b0419049620c3e7ebf26",
+      "english_sha256_crlf": "edbb00146fdaf8e8f9aca336bad87adf4a74423f5551c07398cc6331bf75ce61",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "puertas.py",
+      "original_path": "certificacion/puertas.py",
+      "original_sha256": "7ea78a255904514421b1964701b96a6bad50ff088724ba6b9b7a9a6333c1e2b6",
+      "original_sha256_lf": "7ea78a255904514421b1964701b96a6bad50ff088724ba6b9b7a9a6333c1e2b6",
+      "english_path": "verification/checks.py",
+      "english_sha256": "66c4bd0fcabf2ab66df0cfd5fea1f143035e24a48070a60c26e11fea3964d219",
+      "english_sha256_crlf": "0fd74c718f0743d7dcb7608dff2c4f73a9bfa34313e45c4ea4f76dcad0af4fa7",
+      "structural_diffs_expected": 1,
+      "deliberate_changes": "G8 accepts the English translation of each source of the integral manifest (functions mapa_traduccion, fuente_equivalente, huellas_canonicas); VERSION 1.9 -> 1.10"
+    },
+    {
+      "original_name": "validacion_util.py",
+      "original_path": "certificacion/validacion_util.py",
+      "original_sha256": "3b6860bf0cce25fd1f43e154a369e443c48bfa3feaa6ceae1d1724d04fa65bc9",
+      "original_sha256_lf": "3b6860bf0cce25fd1f43e154a369e443c48bfa3feaa6ceae1d1724d04fa65bc9",
+      "english_path": "verification/validation_utils.py",
+      "english_sha256": "4e056a509d503b525558409347205d1b0c1748bf03ceecff2d70f60a0cf7f672",
+      "english_sha256_crlf": "2ac52146414a61d80a06c6a9eb958d52e454a0c504da4995e982676b4bbd3f78",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "test_puertas.py",
+      "original_path": "certificacion/test_puertas.py",
+      "original_sha256": "0a86a56f47fb62cb390b239e66aae4b94d142488e1f399a20bd9ac00766f579c",
+      "original_sha256_lf": "0a86a56f47fb62cb390b239e66aae4b94d142488e1f399a20bd9ac00766f579c",
+      "english_path": "verification/test_checks.py",
+      "english_sha256": "6737a4088810e815b7e6c84ab0072377641698174467f6f4f165a38de03dfa26",
+      "english_sha256_crlf": "4b692ce740d915d2077283eda18ec83754399c1d4f76193a0b770fcb3090cd9a",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "construir_notebook.py",
+      "original_path": "certificacion/construir_notebook.py",
+      "original_sha256": "4e33c9634ac223e4d52c570dc4a7f951ea3d7905ae90a57542cdd9b6b2ce4692",
+      "original_sha256_lf": "4e33c9634ac223e4d52c570dc4a7f951ea3d7905ae90a57542cdd9b6b2ce4692",
+      "english_path": "verification/build_notebook.py",
+      "english_sha256": "1587979468167d9b6374e3f69728be924c7e3a23f8539b7ffec9f2428c664343",
+      "english_sha256_crlf": "bd9ea2ea249f9cab9a29f84a918cd6fb5c3e9787d085fa68ed320412d27d7cf3",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "generar_validacion_ninebus.py",
+      "original_path": "certificacion/generar_validacion_ninebus.py",
+      "original_sha256": "295ffc52ce783867cd65b99c8e2c855b83539b718a837d1c54455af790ee60be",
+      "original_sha256_lf": "295ffc52ce783867cd65b99c8e2c855b83539b718a837d1c54455af790ee60be",
+      "english_path": "verification/generate_validation_runs.py",
+      "english_sha256": "aeee2e23e2032cab71ed2b53cd082abb53d35a87262cf64d5326377a8f9382cf",
+      "english_sha256_crlf": "25257a92d2131c7b1c1c96b0dc466c3400f38c9555bb0c3a58e31542a0a15a8d",
+      "structural_diffs_expected": 2,
+      "deliberate_changes": "SHA_GENERADOR accepts the original and the English campaign generator; VERSION 1.9 -> 1.10"
+    },
+    {
+      "original_name": "manifiesto_paquete.py",
+      "original_path": "certificacion/manifiesto_paquete.py",
+      "original_sha256": "4e35780c5edeacb2a6f43011f1ebefd5a0377d1faeb91fe32aa3e70f9eca402d",
+      "original_sha256_lf": "4e35780c5edeacb2a6f43011f1ebefd5a0377d1faeb91fe32aa3e70f9eca402d",
+      "english_path": "verification/package_manifest.py",
+      "english_sha256": "a08f24d07d5386ac8f420fe8854f29c042aaa664f4c8142287c7fa559bf9470d",
+      "english_sha256_crlf": "346a711fcd42f565da5383e21d690a3478817b08413c45a367cf539410f74ef0",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "analizar_convergencia_fina.py",
+      "original_path": "certificacion/analizar_convergencia_fina.py",
+      "original_sha256": "defbef8443ef41aee3d515ffcf704718a6077ac4819ca2eb236257197854381d",
+      "original_sha256_lf": "defbef8443ef41aee3d515ffcf704718a6077ac4819ca2eb236257197854381d",
+      "english_path": "verification/analyze_fine_convergence.py",
+      "english_sha256": "135b08f12702f712bd121c3cb38a84d730deebd425c72d983cf946c39e0bd796",
+      "english_sha256_crlf": "265ce637f4468f2458cdd54e0f07cfc59a8b756a355b3866ace0640b2842e91c",
+      "structural_diffs_expected": 0
+    },
+    {
+      "original_name": "Explorar_Dataset_WindFarm_Bera_v5.ipynb",
+      "original_path": "dataset_bera/Explorar_Dataset_WindFarm_Bera_v5.ipynb",
+      "original_sha256": "e4183d981a0a7723781176e12b0e6513db57b498615ba62aeac491f3c4affb03",
+      "original_sha256_lf": "e4183d981a0a7723781176e12b0e6513db57b498615ba62aeac491f3c4affb03",
+      "english_path": "reference_dataset/label_reference_dataset.ipynb",
+      "english_sha256": "c15e14ea020674fc6a4be1df252d1ecdc5a6da5038aee8745ca1bcba6cbff628",
+      "english_sha256_crlf": "8f0156a535ba408d91e4030f23d8b84deae28d4e8035feaf047d0703b09c417c",
+      "structural_diffs_expected": 0,
+      "note": "code cells compared; markdown translated; outputs removed"
+    },
+    {
+      "original_name": "Indice_Maestro_Etapa1.ipynb",
+      "original_path": "dataset_bera/Indice_Maestro_Etapa1.ipynb",
+      "original_sha256": "a1845a5706de60975216fe2ad1adcb0d15a11f39bc18c05238b0b4bb5ab61bad",
+      "original_sha256_lf": "a1845a5706de60975216fe2ad1adcb0d15a11f39bc18c05238b0b4bb5ab61bad",
+      "english_path": "reference_dataset/build_master_index.ipynb",
+      "english_sha256": "665977ed7a7be0ffc25aae896f6692298344a340daef4966045a24b11bce758a",
+      "english_sha256_crlf": "4429888eef755f6a6a71c57c7db7dd12fc6f394b1827f48f5d4eeba54711ad78",
+      "structural_diffs_expected": 0,
+      "note": "code cells compared; markdown translated; outputs removed"
+    },
+    {
+      "original_name": "Consolidar_Dataset_Bera_v2.ipynb",
+      "original_path": "dataset_bera/Consolidar_Dataset_Bera_v2.ipynb",
+      "original_sha256": "b34b85d4cd99876e66c8b6da92f5e10219a57cae169206a201b11fae71ce274f",
+      "original_sha256_lf": "b34b85d4cd99876e66c8b6da92f5e10219a57cae169206a201b11fae71ce274f",
+      "english_path": "reference_dataset/consolidate_reference_dataset.ipynb",
+      "english_sha256": "2798d8bc11096d20b9e22aef7657a280f34c477dc43b8071e9ff727529490981",
+      "english_sha256_crlf": "20662ebe1ce1ef72777df8cce7eefd2321c43297089e6132a4662d396ed13a9c",
+      "structural_diffs_expected": 0,
+      "note": "code cells compared; markdown translated; outputs removed"
+    }
+  ]
 }

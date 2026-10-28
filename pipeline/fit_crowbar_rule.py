@@ -36,7 +36,7 @@ CASES: forward 3F at loc 4 and loc 5 at 8, 9 and 11 m/s + forward 2F-G (loc 5 ab
   the dataset and compared at CTw as before. The peak of the
   rotor current (Irot) and whether the crowbar acted are also reported, to see the threshold margin.
 
-OUTPUTS: fit_crowbar_rule.txt ; crowbar_ninebus\<case>_<variant>.csv
+OUTPUTS: fit_crowbar_rule.txt ; crowbar_rule_runs\<case>_<variant>.csv
 """
 import sys, os, io, csv, math, bisect, cmath, time
 
@@ -65,7 +65,7 @@ for _d in (PF_PY, PF_DIR):
 os.environ["PATH"] = PF_DIR + os.pathsep + PF_PY + os.pathsep + os.environ.get("PATH", "")
 
 PROYECTO = "Nine-bus System"
-ETIQUETAS = r"D:\Dataset\bera_consolidado\etiquetas.csv"
+ETIQUETAS = r"D:\Dataset\reference_consolidated\labels.csv"
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
 F = 50.0
 T_CICLO = 1.0 / F
@@ -84,7 +84,7 @@ TIPOS = {"abcg": (0, None), "abc": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": 
 
 
 PROYECTO = "Nine-bus System"
-ETIQUETAS = r"D:\Dataset\bera_consolidado\etiquetas.csv"
+ETIQUETAS = r"D:\Dataset\reference_consolidated\labels.csv"
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
 F = 50.0
 T_CICLO = 1.0 / F
@@ -102,7 +102,7 @@ TIPOS = {"abcg": (0, None), "abc": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": 
          "abg": (3, 0), "bcg": (3, 1), "acg": (3, 2), "ab": (1, 0), "bc": (1, 1), "ac": (1, 2)}
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DIR_OUT = os.path.join(DIR, "crowbar_ninebus")
+DIR_OUT = os.path.join(DIR, "crowbar_rule_runs")
 os.makedirs(DIR_OUT, exist_ok=True)
 _f = io.open(os.path.join(DIR, "fit_crowbar_rule.txt"), "w", encoding="utf-8")
 
@@ -221,16 +221,16 @@ if not os.path.isfile(ETIQUETAS):
 filas_ds = []
 with io.open(ETIQUETAS, encoding="utf-8-sig") as fh:
     for r in csv.DictReader(fh):
-        if r.get("conjunto") == "limpio" and r.get("clase") == "falla" and r.get("excluir") in ("False", "false", "0", ""):
+        if r.get("set") == "clean" and r.get("clase") == "falla" and r.get("excluded") in ("False", "false", "0", ""):
             filas_ds.append(r)
-P("  clean fault cases in etiquetas.csv: %d" % len(filas_ds))
+P("  clean fault cases in labels.csv: %d" % len(filas_ds))
 
 
 def buscar_ds(v, loc, tipo, con, rf, k):
     for r in filas_ds:
         try:
-            if (float(r["viento_ms"]) == v and int(float(r["ubicacion"])) == loc and r["tipo"] == tipo
-                    and r["conexion"] == con and abs(float(r["rf_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
+            if (float(r["wind_speed_ms"]) == v and int(float(r["location"])) == loc and r["tipo"] == tipo
+                    and r["conexion"] == con and abs(float(r["fault_resistance_ohm"]) - rf) < 1e-6 and int(float(r["k"])) == k):
                 return r
         except Exception:
             continue
@@ -238,14 +238,14 @@ def buscar_ds(v, loc, tipo, con, rf, k):
 
 
 def fase_dataset(r):
-    ruta_txt = os.path.join(RAIZ_DATASET, r["ruta_original"])
+    ruta_txt = os.path.join(RAIZ_DATASET, r["original_path"])
     datos = []
     with io.open(ruta_txt, encoding="utf-8") as fh:
         for linea in fh:
             p = linea.strip().split(",")
             if len(p) >= 3:
                 datos.append(float(p[0]))
-    e = int(round(float(r["t_evento_ms"]) * 7.68))          # event sample (7680 Hz)
+    e = int(round(float(r["t_event_ms"]) * 7.68))          # event sample (7680 Hz)
     s = 0j
     for n in range(128):
         s += datos[e - 128 + n] * cmath.exp(-2j * math.pi * n / 128)
@@ -570,14 +570,14 @@ def correr_uno(v, loc, tipo, etq, mx, tb):
         filas.append([n / float(N_CICLO)] + [interp(t, s[c], tk) if s[c] else float("nan") for c in COLS])
     with io.open(os.path.join(DIR_OUT, "%s_%s.csv" % (idc, etq)), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["t_ciclos"] + COLS)
+        w.writerow(["t_cycles"] + COLS)
         for fila in filas:
             w.writerow(["%.6g" % x for x in fila])
     ic = [COLS.index("Iw_%s" % f_) + 1 for f_ in "abc"]
     mm = metricas([f[ic[0]] / I_BASE for f in filas], [f[ic[1]] / I_BASE for f in filas],
                   [f[ic[2]] / I_BASE for f in filas], n0)
     ds = leer_ds3(ruta_txt)
-    md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_evento_ms"]) * 7.68)))
+    md = metricas(ds[0], ds[1], ds[2], int(round(float(r["t_event_ms"]) * 7.68)))
     er = errores_seq(mm, md)
     on = [a for a, b in zip(t, s["bypass"] or []) if b is not None and b > 0.5]
     irot = max(x for a, x in zip(t, s["Irot"]) if t_f <= a <= t_f + CICLOS_FALLA * T_CICLO) if s["Irot"] else float("nan")
@@ -612,7 +612,7 @@ try:
     P("")
     P("=" * 78)
     P("SUMMARY: mean error (I1 + I2)/2 in % per wind speed; did the crowbar act? (y/n per case)")
-    P("%-11s %14s %14s %14s %10s" % ("variante", "8 m/s", "9 m/s", "11 m/s", "promedio"))
+    P("%-11s %14s %14s %14s %10s" % ("source_variant", "8 m/s", "9 m/s", "11 m/s", "promedio"))
     for (etq, _, _) in VARIANTES:
         celdas, tot = [], []
         for v in (8, 9, 11):
@@ -625,7 +625,7 @@ try:
                 celdas.append("-")
         P("%-11s %14s %14s %14s %10s" % (etq, celdas[0], celdas[1], celdas[2],
                                           ("%.1f" % (sum(tot) / len(tot))) if tot else "-"))
-    P("Cases of loc 7 (11 m/s), I1 per cycle in the table above; the CSV files stay in crowbar_ninebus\\")
+    P("Cases of loc 7 (11 m/s), I1 per cycle in the table above; the CSV files stay in crowbar_rule_runs\\")
 except Exception as exc:
     import traceback
     P("")

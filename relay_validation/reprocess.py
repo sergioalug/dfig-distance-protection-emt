@@ -6,11 +6,17 @@ import pandas as pd
 import scipy
 from core import directions, summarize
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+import labels
+
 
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def load_legacy(base):
+    base = Path(base)
+    if str(base) not in sys.path:
+        sys.path.insert(0, str(base))
     p=base/'analyze_event_matrix.py'
     ns={'__file__':str(p),'__name__':'validacion_definiciones'}
     argv=sys.argv
@@ -49,39 +55,55 @@ def main():
           loop_selection='fault label oracle; all loops outside fault',
           window_reset=True,psb='unchanged legacy; no fault unblocking',
           bounded_and_instant='diagnostic only, not validated commercial relay'),limit=a.limit,shard=a.shard,shards=a.shards)
-    mp=a.out/'manifiesto.json'
+    mp=a.out/'manifest.json'
     mp.write_text(json.dumps(manifest,indent=2),encoding='utf-8')
-    networks=[('BASE',a.base/'matriz_z3_ninebus'),('RED_DEBIL',a.base/'matriz_z3_ninebus_red/RED_DEBIL'),('DESPLAZA',a.base/'matriz_z3_ninebus_red/DESPLAZA')]
+    networks=[('BASE',a.base/'campaign_base'),('WEAK_GRID',a.base/'campaign_networks/WEAK_GRID'),('G1_DISPLACED',a.base/'campaign_networks/G1_DISPLACED')]
     start=time.monotonic(); counts={}; filehashes=[]; rowcount=0
-    with gzip.open(a.out/'elementos.csv.gz','wt',encoding='utf-8',newline='') as fh:
+    with gzip.open(a.out/'elements.csv.gz','wt',encoding='utf-8',newline='') as fh:
         writer=None
         for net,folder in networks:
-            index=folder/'indice_matriz.csv'
+            has_index = any((folder / name).is_file() for name in ('case_index.csv', 'indice_matriz.csv'))
+            if not has_index:
+                legacy_net = 'matriz_z3_ninebus' if net == 'BASE' else f'matriz_z3_ninebus_red/{"RED_DEBIL" if net == "WEAK_GRID" else "DESPLAZA"}'
+                if (a.base / legacy_net).exists():
+                    folder = a.base / legacy_net
+            index=labels.find(folder, 'case_index.csv', 'indice_matriz.csv')
             filehashes.append(dict(red=net,archivo=str(index),sha256=digest(index)))
-            idx=pd.read_csv(index)
-            idx=idx[idx.perfil!='PRUEBA'].drop_duplicates('archivo',keep='last')
+            idx=labels.read_index(folder)
+            prof_col = 'profile' if 'profile' in idx.columns else ('perfil' if 'perfil' in idx.columns else None)
+            if prof_col: idx=idx[idx[prof_col]!='TEST']
+            fcol = 'file' if 'file' in idx.columns else 'archivo'
+            idx=idx.drop_duplicates(fcol,keep='last')
+            for o, n in [('archivo', 'file'), ('id', 'case_id'), ('familia', 'family'),
+                         ('variante', 'source_variant'), ('viento_ms', 'wind_speed_ms'),
+                         ('n_ciclo', 'samples_per_cycle')]:
+                if n in idx.columns and o not in idx.columns: idx[o] = idx[n]
+                elif o in idx.columns and n not in idx.columns: idx[n] = idx[o]
             if a.limit: idx=idx.head(a.limit)
             idx=idx.iloc[a.shard::a.shards]
             counts[net]=0
             for _,r in idx.iterrows():
-                p=folder/r.archivo
-                filehashes.append(dict(red=net,archivo=r.archivo,sha256=digest(p)))
-                wanted={'t_s','t_ciclos','G1_ang','G2_ang','G3_ang','G1_speed','G2_speed','G3_speed','SYNC_speed'}
+                p=folder/r['file']
+                if not p.exists():
+                    p=folder/labels.translate_path(r['file'], target="es")
+                filehashes.append(dict(red=net,archivo=r['file'],sha256=digest(p)))
+                wanted={'t_s','t_cycles','t_ciclos','G1_ang','G2_ang','G3_ang','G1_speed','G2_speed','G3_speed','SYNC_speed'}
                 for rele in relays:
                     v,i,*_=ns['RELES2'][rele]
                     wanted.update(f'{prefix}_{ph}' for prefix in [v,i] for ph in 'abc')
                 D=pd.read_csv(p,usecols=lambda c:c in wanted)
-                nc=int(r.n_ciclo)
+                nc=int(r['samples_per_cycle'])
                 if nc%ns['N_RELE']: raise ValueError(f'Invalid decimation {p}')
-                t=D.t_ciclos.values[::nc//ns['N_RELE']]
+                tcol = labels.waveform_time_column(D)
+                t=D[tcol].values[::nc//ns['N_RELE']]
                 if not np.allclose(np.diff(t),1/ns['N_RELE'],atol=2e-5): raise ValueError(f'Nonuniform time {p}')
                 windows=ns['ventanas_de'](r,float(t[-1])+1e-9)
                 state,delta=ns['estabilidad_de'](D)
                 cache={}
-                meta=dict(red=net,archivo=r.archivo,id=r.id,familia=r.familia,variante=r.variante,viento_ms=r.viento_ms,
-                          estabilidad=state,dang_max=delta)
+                meta=dict(network_variant=net,file=r['file'],case_id=r['case_id'],family=r['family'],source_variant=r['source_variant'],wind_speed_ms=r['wind_speed_ms'],
+                          stability=state,max_rotor_angle_separation_deg=delta)
                 for rele in relays:
-                    if r.variante=='SIN_PARQUE' and rele in ns['SIN_REL_SIN_PARQUE']: continue
+                    if (r['source_variant']=='NO_FARM' or r['source_variant']=='SIN_PARQUE') and rele in ns['SIN_REL_SIN_PARQUE']: continue
                     z,z1,lz,angle=ns['lazos_rele'](D,nc,rele,cache)
                     block,_,_=ns['bloqueo_psb'](z1,rele,round(ns['PSB_DT_CICLOS']*ns['N_RELE']))
                     for wi,(name,ta,tb,loops,onset,fault) in enumerate(windows):
@@ -100,18 +122,18 @@ def main():
                                     for timer in ('union','loop'):
                                         key=f'{suffix}_{timer}_first';j=s.pop(key)
                                         s[f'{key}_ms']=float(t[sel[j]]/ns['F']*1000) if j is not None else ''
-                                row=dict(meta,rele=rele,ventana=name,window_id=wi,t_ini_ms=ta/ns['F']*1000,t_fin_ms=tb/ns['F']*1000,
-                                    zona_geom=ns['zona_geom'](rele,fault) if name in ('falla','falla_ini') else '',
+                                row=dict(meta,relay=rele,window=name,window_id=wi,t_start_ms=ta/ns['F']*1000,t_end_ms=tb/ns['F']*1000,
+                                    geometric_zone=ns.get('geometric_zone', ns.get('zona_geom'))(rele,fault) if name in ('fault','fault_initiator','falla','falla_ini') else '',
                                     mode=mode,zone=k,**s)
                                 if writer is None: writer=csv.DictWriter(fh,fieldnames=list(row));writer.writeheader()
                                 writer.writerow(row);rowcount+=1
                 counts[net]+=1
                 if counts[net]%100==0: print(net,counts[net],'/',len(idx),'elapsed',round(time.monotonic()-start),'s',flush=True)
             print(net,'DONE',counts[net],flush=True)
-    pd.DataFrame(filehashes).to_csv(a.out/'huellas_entradas.csv',index=False)
+    pd.DataFrame(filehashes).to_csv(a.out/'input_fingerprints.csv',index=False)
     if any(digest(Path(p))!=h for p,h in hashes.items()): raise RuntimeError('Source changed during run')
     manifest.update(status='complete',cases=counts,rows=rowcount,seconds=time.monotonic()-start,
-                    output_sha256=digest(a.out/'elementos.csv.gz'))
+                    output_sha256=digest(a.out/'elements.csv.gz'))
     mp.write_text(json.dumps(manifest,indent=2),encoding='utf-8')
     print(json.dumps(manifest['cases']),rowcount,'rows',flush=True)
 

@@ -1,26 +1,22 @@
-# Data dictionary
+# Data dictionary (v1.1)
 
-The records keep the original Spanish file names, folder names, column names and categorical values, because the code
-reads them by those names. This document gives their English meaning. `tools/build_english_index.py` writes English
-copies of the indices (`*_index_en.csv`) with the column names and values below, plus `data_manifest.json` with the
-SHA-256 of every original index and English copy (and, with `--hash-files`, of every waveform file).
+In dapds v1.1, all data labels, folder names, file names, index columns, and categorical values are standardized to English. The code in `pipeline/labels.py` seamlessly supports legacy Spanish names as read aliases (reading both formats and writing only the v1.1 English format). Waveform records are preserved without modification to maintain their 14-Oct SHA-256 hashes (`t_cycles` and `t_ciclos` are accepted interchangeably).
 
-## Folder layout of the records
+## Folder layout of the records (v1.1 vs v1.0 alias)
 
-```
-matriz_z3_ninebus/                       base campaign (4711 cases)
-    indice_matriz.csv                    one row per run (index; see below)
-    <variant>_v<wind>/<family>/<id>.csv.gz   waveforms; e.g. DFIG_v11/F1_FALLA/F1_loc5_bc_R0p01.csv.gz
-    SIN_PARQUE/<family>/<id>.csv.gz      no-farm context (no wind speed)
-matriz_z3_ninebus_red/<NETWORK>/         network variants (RED_DEBIL 1275 cases, DESPLAZA 1020 cases), same layout
-piloto_ninebus/                          316 reference (pilot) cases and indice_piloto.csv
-rx_matriz_z3/, rx_matriz_z3_ninebus_red/ relay analysis outputs of analyze_event_matrix.py
-bera_consolidado/                        consolidated reference dataset (etiquetas.csv, senales_*.npy)
-```
+| v1.1 English (canonical) | v1.0 Legacy Alias | Description |
+|---|---|---|
+| `campaign_base/` | `matriz_z3_ninebus/` | Base campaign (4711 cases) |
+| ├── `case_index.csv` | `indice_matriz.csv` | Case index log |
+| └── `<variant>_v<wind>/<family>/<id>.csv.gz` | `<variante>_v<viento>/<familia>/<id>.csv.gz` | Waveforms; e.g. `DFIG_v11/F1_FAULT/F1_loc5_bc_R0p01.csv.gz` |
+| `campaign_networks/<NETWORK>/` | `matriz_z3_ninebus_red/<RED>/` | Network variants (`WEAK_GRID` 1275 cases, `G1_DISPLACED` 1020 cases) |
+| `reference_pilot/` | `piloto_ninebus/` | 316 reference pilot cases and `pilot_index.csv` |
+| `relay_results_base/`, `relay_results_networks/` | `rx_matriz_z3/`, `rx_matriz_z3_ninebus_red/` | Relay analysis outputs (`trips.csv`, `windows.csv`, `phases.csv`) |
+| `reference_consolidated/` | `bera_consolidado/` | Consolidated reference dataset (`labels.csv`, `signals_*.npy`) |
 
-## Campaign index (`indice_matriz.csv`)
+## Campaign index (`case_index.csv` / `indice_matriz.csv`)
 
-The index is an append-only log. **Use the last row per `archivo` and exclude `perfil = PRUEBA`** (test runs); this is
+The index is an append-only log. **Use the last row per `file` and exclude `profile = TEST`** (test runs); this is
 the policy applied by the verification (gate G2).
 
 | Column | English name | Meaning | Unit / values |

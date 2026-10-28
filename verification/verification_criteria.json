@@ -1,0 +1,2176 @@
+{
+ "version": "2.0",
+ "date_frozen": "2026-10-27",
+ "note": "Verification criteria v2.0 with standardized English labels, identical thresholds as v1.10, and key_map.",
+ "key_map": {
+  "G1_integridad": "G1_integrity",
+  "G1_integridad.manifiesto": "G1_integrity.manifest",
+  "G1_integridad.faltantes_max": "G1_integrity.max_missing",
+  "G1_integridad.distintos_max": "G1_integrity.max_different",
+  "G1_integridad.archivos_min": "G1_integrity.min_files",
+  "G2_cobertura": "G2_coverage",
+  "G2_cobertura.familias_esperadas": "G2_coverage.expected_families",
+  "G2_cobertura.campos_pareados": "G2_coverage.paired_fields",
+  "G2_cobertura.errores_emt_max": "G2_coverage.max_emt_errors",
+  "G2_cobertura.definiciones": "G2_coverage.definitions",
+  "G2_cobertura.contextos": "G2_coverage.contexts",
+  "G2_cobertura.casos_totales": "G2_coverage.total_cases",
+  "G3_sanidad": "G3_sanity",
+  "G3_sanidad.no_finitos_permitidos": "G3_sanity.allowed_non_finites",
+  "G3_sanidad.max_error_malla_ciclos": "G3_sanity.max_grid_error_cycles",
+  "G3_sanidad.prefalla_ventana_ciclos": "G3_sanity.prefault_window_cycles",
+  "G3_sanidad.prefalla_variacion_V1_max_pct": "G3_sanity.max_prefault_v1_variation_pct",
+  "G3_sanidad.evento_cambio_rms_min_pct": "G3_sanity.min_event_change_rms_pct",
+  "G3_sanidad.ventana_min_ciclos": "G3_sanity.min_window_cycles",
+  "G3_sanidad.fases_coincidencia_min_pct": "G3_sanity.min_phase_agreement_pct",
+  "G3_sanidad.evento_excluir_si_estres_contiene": "G3_sanity.exclude_event_if_stress_contains",
+  "G3_sanidad.prefalla_guarda_inicio_ciclos": "G3_sanity.prefault_start_guard_cycles",
+  "G3_sanidad.ventanas_criticas": "G3_sanity.critical_windows",
+  "G3_sanidad.canales_exentos": "G3_sanity.exempt_channels",
+  "G3_sanidad.fases_no_verificables_permitidos": "G3_sanity.allowed_non_verifiable_phases",
+  "G3_sanidad.nota": "G3_sanity.note",
+  "G4_respuesta_conocida": "G4_known_response",
+  "G4_respuesta_conocida.nota": "G4_known_response.note",
+  "G4_respuesta_conocida.rf_max_ohm": "G4_known_response.max_rf_ohm",
+  "G4_respuesta_conocida.falla_propia_linea_tol_pct_ZL": "G4_known_response.line_own_fault_tol_pct_zl",
+  "G4_respuesta_conocida.infeed_tol_pct_Z": "G4_known_response.infeed_tol_pct_z",
+  "G4_respuesta_conocida.infeed_linea": "G4_known_response.infeed_line",
+  "G4_respuesta_conocida.infeed_rele": "G4_known_response.infeed_relay",
+  "G4_respuesta_conocida.ventana_F1_ciclos": "G4_known_response.f1_window_cycles",
+  "G4_respuesta_conocida.ventana_F2_ciclos": "G4_known_response.f2_window_cycles",
+  "G4_respuesta_conocida.subventanas_diagnostico": "G4_known_response.diagnostic_subwindows",
+  "G5_convergencia": "G5_convergence",
+  "G5_convergencia.nota": "G5_convergence.note",
+  "G5_convergencia.ventana_ciclos": "G5_convergence.window_cycles",
+  "G5_convergencia.prefalla_tol_pct": "G5_convergence.prefault_tol_pct",
+  "G5_convergencia.dfasor_max_pct": "G5_convergence.max_phasor_diff_pct",
+  "G5_convergencia.dZ_rms_max_pct": "G5_convergence.dz_rms_max_pct",
+  "G5_convergencia.dZ_max_max_pct": "G5_convergence.dz_max_max_pct",
+  "G5_convergencia.banda_frontera_pct_alcance": "G5_convergence.reach_boundary_band_pct",
+  "G5_convergencia.reles": "G5_convergence.relays",
+  "G5_convergencia.carpetas": "G5_convergence.folders",
+  "G5_convergencia.comparaciones_requeridas": "G5_convergence.required_comparisons",
+  "G5_convergencia.centinelas": "G5_convergence.sentinels",
+  "G5_convergencia.piso_fasor_rel_prefalla": "G5_convergence.rel_prefault_phasor_floor",
+  "G5_convergencia.cobertura_min_frac": "G5_convergence.min_coverage_frac",
+  "G5_convergencia.columna_tiempo_nativo": "G5_convergence.native_time_column",
+  "G5_convergencia.cota_interp_max_rel": "G5_convergence.max_interpolation_bound_rel",
+  "G5_convergencia.evidencia_temporal_nota": "G5_convergence.temporal_evidence_note",
+  "G6_pares": "G6_pairs",
+  "G6_pares.P_tol_pct": "G6_pairs.p_tol_pct",
+  "G6_pares.P_tol_MW": "G6_pairs.p_tol_mw",
+  "G6_pares.Q_tol_pct_S": "G6_pairs.q_tol_pct_s",
+  "G6_pares.Q_tol_Mvar": "G6_pairs.q_tol_mvar",
+  "G6_pares.V1_tol_pct": "G6_pairs.v1_tol_pct",
+  "G7_referencia_bera": "G7_bera_reference",
+  "G7_referencia_bera.nota": "G7_bera_reference.note",
+  "G7_referencia_bera.cifras_paper": "G7_bera_reference.paper_figures",
+  "G8_reproducibilidad": "G8_reproducibility",
+  "G8_reproducibilidad.casos_por_red": "G8_reproducibility.cases_per_network",
+  "G8_reproducibilidad.tol_numerica": "G8_reproducibility.numerical_tol",
+  "G8_reproducibilidad.integral": "G8_reproducibility.integral",
+  "G8_reproducibilidad.fuentes_min": "G8_reproducibility.min_sources",
+  "G8_reproducibilidad.tests_min": "G8_reproducibility.min_tests",
+  "G8_reproducibilidad.paquete": "G8_reproducibility.package",
+  "G9_revision_independiente": "G9_independent_review",
+  "G9_revision_independiente.revisor": "G9_independent_review.reviewer",
+  "G9_revision_independiente.fecha": "G9_independent_review.date",
+  "G9_revision_independiente.alcance": "G9_independent_review.scope",
+  "G9_revision_independiente.resultado": "G9_independent_review.result",
+  "G9_revision_independiente.acta": "G9_independent_review.minutes",
+  "G10_eventos_y_medida": "G10_events_and_measurement",
+  "G10_eventos_y_medida.nota": "G10_events_and_measurement.note",
+  "G10_eventos_y_medida.a_residuo_max_frac": "G10_events_and_measurement.a_max_residual_frac",
+  "G10_eventos_y_medida.a_nota": "G10_events_and_measurement.a_note",
+  "G10_eventos_y_medida.a_perdidas_min_frac": "G10_events_and_measurement.a_min_losses_frac",
+  "G10_eventos_y_medida.a_corriente_min_kA": "G10_events_and_measurement.a_min_current_ka",
+  "G10_eventos_y_medida.b_tol_frac_linea": "G10_events_and_measurement.b_tol_line_frac",
+  "G10_eventos_y_medida.b_nota": "G10_events_and_measurement.b_note",
+  "G10_eventos_y_medida.lineas": "G10_events_and_measurement.lines",
+  "G11_resimulacion_eventos": "G11_event_resimulation",
+  "G11_resimulacion_eventos.nota": "G11_event_resimulation.note",
+  "G11_resimulacion_eventos.carpeta": "G11_event_resimulation.folder",
+  "G11_resimulacion_eventos.plan": "G11_event_resimulation.plan",
+  "G11_resimulacion_eventos.a_nota": "G11_event_resimulation.a_note",
+  "G11_resimulacion_eventos.b_nota": "G11_event_resimulation.b_note",
+  "G11_resimulacion_eventos.b_sin_corriente_esperada": "G11_event_resimulation.b_no_expected_current",
+  "G11_resimulacion_eventos.c_repro_tol_rel": "G11_event_resimulation.c_repro_rel_tol",
+  "G11_resimulacion_eventos.c_nota": "G11_event_resimulation.c_note",
+  "G11_resimulacion_eventos.d_ventana_ciclos": "G11_event_resimulation.d_window_cycles",
+  "G11_resimulacion_eventos.d_reles_por_ubicacion": "G11_event_resimulation.d_relays_by_location",
+  "G11_resimulacion_eventos.d_informativo": "G11_event_resimulation.d_informative",
+  "G11_resimulacion_eventos.d_nota": "G11_event_resimulation.d_note",
+  "G11_resimulacion_eventos.d_tol_rel": "G11_event_resimulation.d_rel_tol",
+  "G11_resimulacion_eventos.d_informativo_todo": "G11_event_resimulation.d_informative_all"
+ },
+ "G1_integrity": {
+  "manifest": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+  "manifiesto": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+  "max_missing": 0,
+  "faltantes_max": 0,
+  "max_different": 0,
+  "distintos_max": 0,
+  "min_files": 7009,
+  "archivos_min": 7009
+ },
+ "G2_coverage": {
+  "expected_families": {
+   "BASE": {
+    "F1_FALLA": 2730,
+    "F2_Z3_SOSTENIDA": 672,
+    "F3_OSCILACION": 336,
+    "F4_FALLA_EN_OSC": 672,
+    "F5_CARGA": 42,
+    "F6_TENSION": 28,
+    "F7_FALLA_EN_ESTRES": 112,
+    "F8_CONTINGENCIA": 35,
+    "F9_MANIOBRA": 84
+   },
+   "WEAK_GRID": {
+    "F2_Z3_SOSTENIDA": 480,
+    "F3_OSCILACION": 240,
+    "F4_FALLA_EN_OSC": 480,
+    "F5_CARGA": 30,
+    "F6_TENSION": 20,
+    "F8_CONTINGENCIA": 25
+   },
+   "G1_DISPLACED": {
+    "F2_Z3_SOSTENIDA": 384,
+    "F3_OSCILACION": 192,
+    "F4_FALLA_EN_OSC": 384,
+    "F5_CARGA": 24,
+    "F6_TENSION": 16,
+    "F8_CONTINGENCIA": 20
+   }
+  },
+  "familias_esperadas": {
+   "BASE": {
+    "F1_FALLA": 2730,
+    "F2_Z3_SOSTENIDA": 672,
+    "F3_OSCILACION": 336,
+    "F4_FALLA_EN_OSC": 672,
+    "F5_CARGA": 42,
+    "F6_TENSION": 28,
+    "F7_FALLA_EN_ESTRES": 112,
+    "F8_CONTINGENCIA": 35,
+    "F9_MANIOBRA": 84
+   },
+   "WEAK_GRID": {
+    "F2_Z3_SOSTENIDA": 480,
+    "F3_OSCILACION": 240,
+    "F4_FALLA_EN_OSC": 480,
+    "F5_CARGA": 30,
+    "F6_TENSION": 20,
+    "F8_CONTINGENCIA": 25
+   },
+   "G1_DISPLACED": {
+    "F2_Z3_SOSTENIDA": 384,
+    "F3_OSCILACION": 192,
+    "F4_FALLA_EN_OSC": 384,
+    "F5_CARGA": 24,
+    "F6_TENSION": 16,
+    "F8_CONTINGENCIA": 20
+   }
+  },
+  "paired_fields": [
+   "fault_type",
+   "fault_resistance_ohm",
+   "fault_element",
+   "fault_position_pct",
+   "fault_position_measured_from"
+  ],
+  "campos_pareados": [
+   "fault_type",
+   "fault_resistance_ohm",
+   "fault_element",
+   "fault_position_pct",
+   "fault_position_measured_from"
+  ],
+  "max_emt_errors": 0,
+  "errores_emt_max": 0,
+  "definitions": {
+   "BASE": 673,
+   "WEAK_GRID": 255,
+   "G1_DISPLACED": 255
+  },
+  "definiciones": {
+   "BASE": 673,
+   "WEAK_GRID": 255,
+   "G1_DISPLACED": 255
+  },
+  "contexts": {
+   "BASE": [
+    "DFIG_8",
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_8",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "WEAK_GRID": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "G1_DISPLACED": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11"
+   ]
+  },
+  "contextos": {
+   "BASE": [
+    "DFIG_8",
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_8",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "WEAK_GRID": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "G1_DISPLACED": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11"
+   ]
+  },
+  "total_cases": 7006,
+  "casos_totales": 7006
+ },
+ "G3_sanity": {
+  "allowed_non_finites": {
+   "WEAK_GRID": [
+    "G2_*"
+   ],
+   "_todas": []
+  },
+  "no_finitos_permitidos": {
+   "WEAK_GRID": [
+    "G2_*"
+   ],
+   "_todas": []
+  },
+  "max_grid_error_cycles": 0.0001,
+  "max_error_malla_ciclos": 0.0001,
+  "prefault_window_cycles": [
+   -3.0,
+   -0.5
+  ],
+  "prefalla_ventana_ciclos": [
+   -3.0,
+   -0.5
+  ],
+  "max_prefault_v1_variation_pct": 0.5,
+  "prefalla_variacion_V1_max_pct": 0.5,
+  "min_event_change_rms_pct": 1.0,
+  "evento_cambio_rms_min_pct": 1.0,
+  "min_window_cycles": 1.0,
+  "ventana_min_ciclos": 1.0,
+  "min_phase_agreement_pct": 99.0,
+  "fases_coincidencia_min_pct": 99.0,
+  "exclude_event_if_stress_contains": [
+   "ramp",
+   "rampa"
+  ],
+  "evento_excluir_si_estres_contiene": [
+   "ramp",
+   "rampa"
+  ],
+  "prefault_start_guard_cycles": 2.0,
+  "prefalla_guarda_inicio_ciclos": 2.0,
+  "critical_windows": [
+   "fault",
+   "fault_ini"
+  ],
+  "ventanas_criticas": [
+   "fault",
+   "fault_ini"
+  ],
+  "exempt_channels": {
+   "SIN_PARQUE": [
+    "V2p_*",
+    "Iw_*"
+   ]
+  },
+  "canales_exentos": {
+   "SIN_PARQUE": [
+    "V2p_*",
+    "Iw_*"
+   ]
+  },
+  "allowed_non_verifiable_phases": [
+   "barra sin medida (detras de T WF)"
+  ],
+  "fases_no_verificables_permitidos": [
+   "barra sin medida (detras de T WF)"
+  ],
+  "note": "Canales requeridos = V e I de los 14 relés de la topología del analizador. SIN_PARQUE: el terminal del parque no se exige.",
+  "nota": "Canales requeridos = V e I de los 14 relés de la topología del analizador. SIN_PARQUE: el terminal del parque no se exige."
+ },
+ "G4_known_response": {
+  "note": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+  "nota": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+  "max_rf_ohm": 0.011,
+  "rf_max_ohm": 0.011,
+  "line_own_fault_tol_pct_zl": 5.0,
+  "falla_propia_linea_tol_pct_ZL": 5.0,
+  "infeed_tol_pct_z": 5.0,
+  "infeed_tol_pct_Z": 5.0,
+  "infeed_line": "8-9",
+  "infeed_linea": "8-9",
+  "infeed_relay": "DR2'9",
+  "infeed_rele": "DR2'9",
+  "f1_window_cycles": [
+   2.0,
+   -0.5
+  ],
+  "ventana_F1_ciclos": [
+   2.0,
+   -0.5
+  ],
+  "f2_window_cycles": [
+   3.0,
+   50.0
+  ],
+  "ventana_F2_ciclos": [
+   3.0,
+   50.0
+  ],
+  "diagnostic_subwindows": [
+   [
+    3,
+    15
+   ],
+   [
+    15,
+    30
+   ],
+   [
+    30,
+    50
+   ]
+  ],
+  "subventanas_diagnostico": [
+   [
+    3,
+    15
+   ],
+   [
+    15,
+    30
+   ],
+   [
+    30,
+    50
+   ]
+  ]
+ },
+ "G5_convergence": {
+  "note": "Puerta de uso del plan maestro T14.6 (pre-registrada 15-oct). Ventana [2,5) ciclos (plan §5.3). Geometría y pickup sin dirección/PSB/temporizadores (alcance declarado).",
+  "nota": "Puerta de uso del plan maestro T14.6 (pre-registrada 15-oct). Ventana [2,5) ciclos (plan §5.3). Geometría y pickup sin dirección/PSB/temporizadores (alcance declarado).",
+  "window_cycles": [
+   2.0,
+   5.0
+  ],
+  "ventana_ciclos": [
+   2.0,
+   5.0
+  ],
+  "prefault_tol_pct": 0.1,
+  "prefalla_tol_pct": 0.1,
+  "max_phasor_diff_pct": 1.0,
+  "dfasor_max_pct": 1.0,
+  "dz_rms_max_pct": 1.0,
+  "dZ_rms_max_pct": 1.0,
+  "dz_max_max_pct": 2.0,
+  "dZ_max_max_pct": 2.0,
+  "reach_boundary_band_pct": 2.0,
+  "banda_frontera_pct_alcance": 2.0,
+  "relays": [
+   "DR2'9",
+   "R9-2'",
+   "R4-9",
+   "R9C-4",
+   "R8-9",
+   "R9-8"
+  ],
+  "reles": [
+   "DR2'9",
+   "R9-2'",
+   "R4-9",
+   "R9C-4",
+   "R8-9",
+   "R9-8"
+  ],
+  "folders": {
+   "paso_1": "<BASE_PF>/piloto_ninebus",
+   "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+   "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+   "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+   "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+  },
+  "carpetas": {
+   "paso_1": "<BASE_PF>/piloto_ninebus",
+   "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+   "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+   "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+   "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+  },
+  "required_comparisons": [
+   {
+    "id": "A1:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A1:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A2:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A2:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A3:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A3:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A4:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A4:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A5:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A5:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A1:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A1:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   },
+   {
+    "id": "A2:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A2:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   }
+  ],
+  "comparaciones_requeridas": [
+   {
+    "id": "A1:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A1:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A2:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A2:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A3:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A3:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A4:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A4:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A5:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A5:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A1:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A1:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   },
+   {
+    "id": "A2:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A2:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   }
+  ],
+  "sentinels": {
+   "carpeta": "certificacion/convergencia_campana",
+   "pasos": [
+    "paso_1",
+    "paso_2",
+    "paso_4"
+   ],
+   "dt_us": {
+    "paso_1": 78.125,
+    "paso_2": 39.0625,
+    "paso_4": 19.53125
+   },
+   "pares": [
+    [
+     "paso_1",
+     "paso_2"
+    ],
+    [
+     "paso_2",
+     "paso_4"
+    ]
+   ],
+   "nota": "Modelo de PRODUCCIÓN ('Nine-bus System'), generador de la campaña sin cambios (sha 27bff7f1…), con generar_validacion_ninebus.py: dtemt leído de vuelta (integracion.json), salida en cada paso del solver y malla = pasos de producción (t_nativo_s), falla en un paso de producción. Comparaciones fijadas el 24-oct ANTES de simular.",
+   "casos": [
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v08",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v08",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v09",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    }
+   ]
+  },
+  "centinelas": {
+   "carpeta": "certificacion/convergencia_campana",
+   "pasos": [
+    "paso_1",
+    "paso_2",
+    "paso_4"
+   ],
+   "dt_us": {
+    "paso_1": 78.125,
+    "paso_2": 39.0625,
+    "paso_4": 19.53125
+   },
+   "pares": [
+    [
+     "paso_1",
+     "paso_2"
+    ],
+    [
+     "paso_2",
+     "paso_4"
+    ]
+   ],
+   "nota": "Modelo de PRODUCCIÓN ('Nine-bus System'), generador de la campaña sin cambios (sha 27bff7f1…), con generar_validacion_ninebus.py: dtemt leído de vuelta (integracion.json), salida en cada paso del solver y malla = pasos de producción (t_nativo_s), falla en un paso de producción. Comparaciones fijadas el 24-oct ANTES de simular.",
+   "casos": [
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v08",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v08",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v09",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    }
+   ]
+  },
+  "rel_prefault_phasor_floor": 0.05,
+  "piso_fasor_rel_prefalla": 0.05,
+  "min_coverage_frac": 0.95,
+  "cobertura_min_frac": 0.95,
+  "native_time_column": "t_nativo_s",
+  "columna_tiempo_nativo": "t_nativo_s",
+  "max_interpolation_bound_rel": 0.001,
+  "cota_interp_max_rel": 0.001,
+  "temporal_evidence_note": "Cada lado de una comparación debe estar en muestras nativas (columna t_nativo_s) o, si no, interpolado linealmente desde su propia solución nativa con un ESTIMADOR EMPÍRICO del error de interpolación <= 0,1 % del pico de prefalla del canal en la ventana de G5 (cota_interpolacion.jsonl; máximo sobre los canales V/I). El estimador es el residuo de predecir cada muestra nativa desde sus dos vecinas, dividido entre 4; no es una cota matemática: supone que la señal es suave a la escala del paso fino (sin contenido relevante cerca de su frecuencia de Nyquist, que es >= 6,4 kHz, muy por encima del filtro de 400 Hz del relé). Además, desde v1.8, las dos corridas deben dar sus valores en los MISMOS instantes reales (t_efectivo_s, |Δ| <= 1 ns fila a fila). El paso de producción de las comparaciones de campaña (paso_1) debe estar siempre en muestras nativas.",
+  "evidencia_temporal_nota": "Cada lado de una comparación debe estar en muestras nativas (columna t_nativo_s) o, si no, interpolado linealmente desde su propia solución nativa con un ESTIMADOR EMPÍRICO del error de interpolación <= 0,1 % del pico de prefalla del canal en la ventana de G5 (cota_interpolacion.jsonl; máximo sobre los canales V/I). El estimador es el residuo de predecir cada muestra nativa desde sus dos vecinas, dividido entre 4; no es una cota matemática: supone que la señal es suave a la escala del paso fino (sin contenido relevante cerca de su frecuencia de Nyquist, que es >= 6,4 kHz, muy por encima del filtro de 400 Hz del relé). Además, desde v1.8, las dos corridas deben dar sus valores en los MISMOS instantes reales (t_efectivo_s, |Δ| <= 1 ns fila a fila). El paso de producción de las comparaciones de campaña (paso_1) debe estar siempre en muestras nativas."
+ },
+ "G6_pairs": {
+  "p_tol_pct": 1.0,
+  "P_tol_pct": 1.0,
+  "p_tol_mw": 1.0,
+  "P_tol_MW": 1.0,
+  "q_tol_pct_s": 2.0,
+  "Q_tol_pct_S": 2.0,
+  "q_tol_mvar": 2.0,
+  "Q_tol_Mvar": 2.0,
+  "v1_tol_pct": 0.5,
+  "V1_tol_pct": 0.5
+ },
+ "G7_bera_reference": {
+  "note": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+  "nota": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+  "paper_figures": {
+   "pares": 316,
+   "r_pico": 0.989,
+   "r_I1": 0.985,
+   "r_I2": 0.972
+  },
+  "cifras_paper": {
+   "pares": 316,
+   "r_pico": 0.989,
+   "r_I1": 0.985,
+   "r_I2": 0.972
+  }
+ },
+ "G8_reproducibility": {
+  "cases_per_network": 3,
+  "casos_por_red": 3,
+  "numerical_tol": 1e-09,
+  "tol_numerica": 1e-09,
+  "integral": "auditoria_z3_2026-10-14/reprocesado_integral_v1",
+  "min_sources": 4,
+  "fuentes_min": 4,
+  "min_tests": 15,
+  "tests_min": 15,
+  "package": {
+   "pipeline/analyze_event_matrix.py": "<BASE_PF>/analyze_event_matrix.py",
+   "pipeline/reference_relay.py": "<BASE_PF>/reference_relay.py"
+  },
+  "paquete": {
+   "pipeline/analyze_event_matrix.py": "<BASE_PF>/analyze_event_matrix.py",
+   "pipeline/reference_relay.py": "<BASE_PF>/reference_relay.py"
+  }
+ },
+ "G9_independent_review": {
+  "reviewer": "",
+  "revisor": "",
+  "date": "",
+  "fecha": "",
+  "scope": "",
+  "alcance": "",
+  "result": "",
+  "resultado": "",
+  "minutes": "",
+  "acta": ""
+ },
+ "G10_events_and_measurement": {
+  "note": "Comprobaciones que no usan LAZOS[tipo] ni zonas: (a) orientación y punto de medida de los terminales con prefalla en ambos extremos; (b) ubicación de cada falla en línea por el método de dos extremos (insensible a Rf e infeed); (d) fallas detrás de T WF: lazos elegidos por la etiqueta frente a lazos que responden (informativo).",
+  "nota": "Comprobaciones que no usan LAZOS[tipo] ni zonas: (a) orientación y punto de medida de los terminales con prefalla en ambos extremos; (b) ubicación de cada falla en línea por el método de dos extremos (insensible a Rf e infeed); (d) fallas detrás de T WF: lazos elegidos por la etiqueta frente a lazos que responden (informativo).",
+  "a_max_residual_frac": 0.2,
+  "a_residuo_max_frac": 0.2,
+  "a_note": "|I_S + I_R - jB/2 (V_S+V_R)| <= 0,20·max(|I_S|,|I_R|) en prefalla (pi). Diseñado para detectar signo o canal equivocado (residuo ~2·I), no para medir exactitud.",
+  "a_nota": "|I_S + I_R - jB/2 (V_S+V_R)| <= 0,20·max(|I_S|,|I_R|) en prefalla (pi). Diseñado para detectar signo o canal equivocado (residuo ~2·I), no para medir exactitud.",
+  "a_min_losses_frac": -0.02,
+  "a_perdidas_min_frac": -0.02,
+  "a_min_current_ka": 0.02,
+  "a_corriente_min_kA": 0.02,
+  "b_tol_line_frac": 0.03,
+  "b_tol_frac_linea": 0.03,
+  "b_note": "Error |m_est - m_etiqueta| <= 3 % de la longitud; m estimado con secuencia negativa en fallas desequilibradas y positiva en trifásicas; ventana [onset+2, fin-0,5) ciclos; mediana. Fuente débil y shunt pueden degradar la estimación: se reportan por línea y terminal.",
+  "b_nota": "Error |m_est - m_etiqueta| <= 3 % de la longitud; m estimado con secuencia negativa en fallas desequilibradas y positiva en trifásicas; ventana [onset+2, fin-0,5) ciclos; mediana. Fuente débil y shunt pueden degradar la estimación: se reportan por línea y terminal.",
+  "lines": {
+   "7-8": {
+    "km": 118.5882339477539,
+    "B_uS": 395.0799874722725,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "6-7": {
+    "km": 200.0,
+    "B_uS": 676.7499923706055,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "5-6": {
+    "km": 108.23529052734375,
+    "B_uS": 298.68999612377957,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-5": {
+    "km": 100.0,
+    "B_uS": 332.7000141143799,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "8-9": {
+    "km": 84.70588684082031,
+    "B_uS": 281.66000287741554,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-9": {
+    "km": 189.41000366210938,
+    "B_uS": 578.4446298976764,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "2'-9": {
+    "km": 100.0,
+    "B_uS": 329.9999952316284,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   }
+  },
+  "lineas": {
+   "7-8": {
+    "km": 118.5882339477539,
+    "B_uS": 395.0799874722725,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "6-7": {
+    "km": 200.0,
+    "B_uS": 676.7499923706055,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "5-6": {
+    "km": 108.23529052734375,
+    "B_uS": 298.68999612377957,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-5": {
+    "km": 100.0,
+    "B_uS": 332.7000141143799,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "8-9": {
+    "km": 84.70588684082031,
+    "B_uS": 281.66000287741554,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-9": {
+    "km": 189.41000366210938,
+    "B_uS": 578.4446298976764,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "2'-9": {
+    "km": 100.0,
+    "B_uS": 329.9999952316284,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   }
+  }
+ },
+ "G11_event_resimulation": {
+  "note": "Re-simulación de casos F1 de la campaña con generar_validacion_ninebus.py (LOTE EVENTOS), con el procedimiento de la campaña. Criterios fijados el 24-oct ANTES de simular. Responde a la revisión de lazos del 24-oct (punto 2).",
+  "nota": "Re-simulación de casos F1 de la campaña con generar_validacion_ninebus.py (LOTE EVENTOS), con el procedimiento de la campaña. Criterios fijados el 24-oct ANTES de simular. Responde a la revisión de lazos del 24-oct (punto 2).",
+  "folder": "certificacion/validacion_eventos",
+  "carpeta": "certificacion/validacion_eventos",
+  "plan": {
+   "variantes": [
+    "DFIG_v11",
+    "SYNC_EQ_v11"
+   ],
+   "ubicaciones": [
+    "loc1",
+    "loc2",
+    "loc3",
+    "loc5",
+    "loc7",
+    "loc8"
+   ],
+   "tipos": [
+    "ag",
+    "bg",
+    "cg",
+    "ab",
+    "bc",
+    "ac",
+    "abg",
+    "bcg",
+    "acg",
+    "abcg"
+   ],
+   "sin_parque": {
+    "ubicaciones": [
+     "loc1",
+     "loc2",
+     "loc3"
+    ],
+    "tipos": [
+     "ag",
+     "bc",
+     "abcg"
+    ]
+   }
+  },
+  "a_note": "(a) Cada EvtShc leído de vuelta coincide con lo pedido (destino, instante, i_shc, fases, R_f, X_f, fshcloc e ishclne en línea; despeje i_shc 4). El generador de validación aborta si no; aquí se vuelve a comprobar desde lo registrado.",
+  "a_nota": "(a) Cada EvtShc leído de vuelta coincide con lo pedido (destino, instante, i_shc, fases, R_f, X_f, fshcloc e ishclne en línea; despeje i_shc 4). El generador de validación aborta si no; aquí se vuelve a comprobar desde lo registrado.",
+  "b_note": "(b) Tipo observado por KCL (corriente de falla incremental: ciclo 2 menos ciclo -3; fase fallada si |I|>=0,25·max, tierra si |Ia+Ib+Ic|>=0,10·max; trifásica = 'abc') igual a la etiqueta. Excepción esperada y declarada: SIN_PARQUE en loc1/loc2 debe dar 'sin_corriente' (<0,02 kA), porque la barra queda aislada (hallazgo G3). Desde v1.8 el generador marca 'kcl_incompleto' si en la barra hay un elemento en servicio sin lado reconocible o la receta queda vacía, y 'kcl_inconsistente' si la suma de corrientes de la barra en prefalla supera el 5 % de la mayor (signo o conexión faltante); ambos impiden el aprobado. En línea, la corriente incremental (ciclo 2 menos ciclo -3) quita la carga capacitiva de prefalla; su cambio durante la falla (<= B·ΔV, decenas de A) es chico frente a corrientes de falla de kA y a los umbrales de 25 % y 10 %.",
+  "b_nota": "(b) Tipo observado por KCL (corriente de falla incremental: ciclo 2 menos ciclo -3; fase fallada si |I|>=0,25·max, tierra si |Ia+Ib+Ic|>=0,10·max; trifásica = 'abc') igual a la etiqueta. Excepción esperada y declarada: SIN_PARQUE en loc1/loc2 debe dar 'sin_corriente' (<0,02 kA), porque la barra queda aislada (hallazgo G3). Desde v1.8 el generador marca 'kcl_incompleto' si en la barra hay un elemento en servicio sin lado reconocible o la receta queda vacía, y 'kcl_inconsistente' si la suma de corrientes de la barra en prefalla supera el 5 % de la mayor (signo o conexión faltante); ambos impiden el aprobado. En línea, la corriente incremental (ciclo 2 menos ciclo -3) quita la carga capacitiva de prefalla; su cambio durante la falla (<= B·ΔV, decenas de A) es chico frente a corrientes de falla de kA y a los umbrales de 25 % y 10 %.",
+  "b_no_expected_current": [
+   [
+    "SIN_PARQUE",
+    "loc1"
+   ],
+   [
+    "SIN_PARQUE",
+    "loc2"
+   ]
+  ],
+  "b_sin_corriente_esperada": [
+   [
+    "SIN_PARQUE",
+    "loc1"
+   ],
+   [
+    "SIN_PARQUE",
+    "loc2"
+   ]
+  ],
+  "c_repro_rel_tol": 0.001,
+  "c_repro_tol_rel": 0.001,
+  "c_note": "(c) Reproducción: ambas ondas (publicada y re-simulada) deben tener TODOS los canales V/I requeridos de los 14 relés (G3_sanidad.canales_exentos para SIN_PARQUE), finitos, el mismo número de filas y la misma malla t_ciclos; una columna ausente impide el aprobado. Luego, max|Δ| <= 1e-3·max|x| del canal en la publicada, en todas las columnas comunes.",
+  "c_nota": "(c) Reproducción: ambas ondas (publicada y re-simulada) deben tener TODOS los canales V/I requeridos de los 14 relés (G3_sanidad.canales_exentos para SIN_PARQUE), finitos, el mismo número de filas y la misma malla t_ciclos; una columna ausente impide el aprobado. Luego, max|Δ| <= 1e-3·max|x| del canal en la publicada, en todas las columnas comunes.",
+  "d_window_cycles": [
+   2.0,
+   5.0
+  ],
+  "d_ventana_ciclos": [
+   2.0,
+   5.0
+  ],
+  "d_relays_by_location": {
+   "loc3": [
+    "R9-2'"
+   ],
+   "loc5": [
+    "DR2'9",
+    "R9-2'"
+   ],
+   "loc7": [
+    "R4-9",
+    "R9C-4"
+   ],
+   "loc8": [
+    "R8-9",
+    "R9-8"
+   ]
+  },
+  "d_reles_por_ubicacion": {
+   "loc3": [
+    "R9-2'"
+   ],
+   "loc5": [
+    "DR2'9",
+    "R9-2'"
+   ],
+   "loc7": [
+    "R4-9",
+    "R9C-4"
+   ],
+   "loc8": [
+    "R8-9",
+    "R9-8"
+   ]
+  },
+  "d_informative": [
+   [
+    "DFIG",
+    "DR2'9"
+   ]
+  ],
+  "d_informativo": [
+   [
+    "DFIG",
+    "DR2'9"
+   ]
+  ],
+  "d_note": "(d) DIAGNÓSTICO desde v1.8 (no decide la puerta): el menor |Z| de LAZOS[tipo] frente al menor de los seis lazos, en los relés de la línea fallada. Es heurístico (depende de infeed, transitorios y denominadores chicos). La validez de las fórmulas de lazo y su compensación de tierra la dan G4a (falla franca en la propia línea: |Z| = m·Z_L en cada terminal) y G10b (ubicación por dos extremos); la correspondencia evento-fases la dan (a) y (b).",
+  "d_nota": "(d) DIAGNÓSTICO desde v1.8 (no decide la puerta): el menor |Z| de LAZOS[tipo] frente al menor de los seis lazos, en los relés de la línea fallada. Es heurístico (depende de infeed, transitorios y denominadores chicos). La validez de las fórmulas de lazo y su compensación de tierra la dan G4a (falla franca en la propia línea: |Z| = m·Z_L en cada terminal) y G10b (ubicación por dos extremos); la correspondencia evento-fases la dan (a) y (b).",
+  "d_rel_tol": 0.05,
+  "d_tol_rel": 0.05,
+  "d_informative_all": true,
+  "d_informativo_todo": true
+ },
+ "G1_integridad": {
+  "manifest": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+  "manifiesto": "auditoria_z3_2026-10-14/reprocesado_integral_v1/huellas_entradas.csv",
+  "max_missing": 0,
+  "faltantes_max": 0,
+  "max_different": 0,
+  "distintos_max": 0,
+  "min_files": 7009,
+  "archivos_min": 7009
+ },
+ "G2_cobertura": {
+  "expected_families": {
+   "BASE": {
+    "F1_FALLA": 2730,
+    "F2_Z3_SOSTENIDA": 672,
+    "F3_OSCILACION": 336,
+    "F4_FALLA_EN_OSC": 672,
+    "F5_CARGA": 42,
+    "F6_TENSION": 28,
+    "F7_FALLA_EN_ESTRES": 112,
+    "F8_CONTINGENCIA": 35,
+    "F9_MANIOBRA": 84
+   },
+   "WEAK_GRID": {
+    "F2_Z3_SOSTENIDA": 480,
+    "F3_OSCILACION": 240,
+    "F4_FALLA_EN_OSC": 480,
+    "F5_CARGA": 30,
+    "F6_TENSION": 20,
+    "F8_CONTINGENCIA": 25
+   },
+   "G1_DISPLACED": {
+    "F2_Z3_SOSTENIDA": 384,
+    "F3_OSCILACION": 192,
+    "F4_FALLA_EN_OSC": 384,
+    "F5_CARGA": 24,
+    "F6_TENSION": 16,
+    "F8_CONTINGENCIA": 20
+   }
+  },
+  "familias_esperadas": {
+   "BASE": {
+    "F1_FALLA": 2730,
+    "F2_Z3_SOSTENIDA": 672,
+    "F3_OSCILACION": 336,
+    "F4_FALLA_EN_OSC": 672,
+    "F5_CARGA": 42,
+    "F6_TENSION": 28,
+    "F7_FALLA_EN_ESTRES": 112,
+    "F8_CONTINGENCIA": 35,
+    "F9_MANIOBRA": 84
+   },
+   "WEAK_GRID": {
+    "F2_Z3_SOSTENIDA": 480,
+    "F3_OSCILACION": 240,
+    "F4_FALLA_EN_OSC": 480,
+    "F5_CARGA": 30,
+    "F6_TENSION": 20,
+    "F8_CONTINGENCIA": 25
+   },
+   "G1_DISPLACED": {
+    "F2_Z3_SOSTENIDA": 384,
+    "F3_OSCILACION": 192,
+    "F4_FALLA_EN_OSC": 384,
+    "F5_CARGA": 24,
+    "F6_TENSION": 16,
+    "F8_CONTINGENCIA": 20
+   }
+  },
+  "paired_fields": [
+   "fault_type",
+   "fault_resistance_ohm",
+   "fault_element",
+   "fault_position_pct",
+   "fault_position_measured_from"
+  ],
+  "campos_pareados": [
+   "fault_type",
+   "fault_resistance_ohm",
+   "fault_element",
+   "fault_position_pct",
+   "fault_position_measured_from"
+  ],
+  "max_emt_errors": 0,
+  "errores_emt_max": 0,
+  "definitions": {
+   "BASE": 673,
+   "WEAK_GRID": 255,
+   "G1_DISPLACED": 255
+  },
+  "definiciones": {
+   "BASE": 673,
+   "WEAK_GRID": 255,
+   "G1_DISPLACED": 255
+  },
+  "contexts": {
+   "BASE": [
+    "DFIG_8",
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_8",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "WEAK_GRID": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "G1_DISPLACED": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11"
+   ]
+  },
+  "contextos": {
+   "BASE": [
+    "DFIG_8",
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_8",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "WEAK_GRID": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11",
+    "NO_FARM_"
+   ],
+   "G1_DISPLACED": [
+    "DFIG_9",
+    "DFIG_11",
+    "SYNC_EQ_9",
+    "SYNC_EQ_11"
+   ]
+  },
+  "total_cases": 7006,
+  "casos_totales": 7006
+ },
+ "G3_sanidad": {
+  "allowed_non_finites": {
+   "WEAK_GRID": [
+    "G2_*"
+   ],
+   "_todas": []
+  },
+  "no_finitos_permitidos": {
+   "WEAK_GRID": [
+    "G2_*"
+   ],
+   "_todas": []
+  },
+  "max_grid_error_cycles": 0.0001,
+  "max_error_malla_ciclos": 0.0001,
+  "prefault_window_cycles": [
+   -3.0,
+   -0.5
+  ],
+  "prefalla_ventana_ciclos": [
+   -3.0,
+   -0.5
+  ],
+  "max_prefault_v1_variation_pct": 0.5,
+  "prefalla_variacion_V1_max_pct": 0.5,
+  "min_event_change_rms_pct": 1.0,
+  "evento_cambio_rms_min_pct": 1.0,
+  "min_window_cycles": 1.0,
+  "ventana_min_ciclos": 1.0,
+  "min_phase_agreement_pct": 99.0,
+  "fases_coincidencia_min_pct": 99.0,
+  "exclude_event_if_stress_contains": [
+   "ramp",
+   "rampa"
+  ],
+  "evento_excluir_si_estres_contiene": [
+   "ramp",
+   "rampa"
+  ],
+  "prefault_start_guard_cycles": 2.0,
+  "prefalla_guarda_inicio_ciclos": 2.0,
+  "critical_windows": [
+   "fault",
+   "fault_ini"
+  ],
+  "ventanas_criticas": [
+   "fault",
+   "fault_ini"
+  ],
+  "exempt_channels": {
+   "SIN_PARQUE": [
+    "V2p_*",
+    "Iw_*"
+   ]
+  },
+  "canales_exentos": {
+   "SIN_PARQUE": [
+    "V2p_*",
+    "Iw_*"
+   ]
+  },
+  "allowed_non_verifiable_phases": [
+   "barra sin medida (detras de T WF)"
+  ],
+  "fases_no_verificables_permitidos": [
+   "barra sin medida (detras de T WF)"
+  ],
+  "note": "Canales requeridos = V e I de los 14 relés de la topología del analizador. SIN_PARQUE: el terminal del parque no se exige.",
+  "nota": "Canales requeridos = V e I de los 14 relés de la topología del analizador. SIN_PARQUE: el terminal del parque no se exige."
+ },
+ "G4_respuesta_conocida": {
+  "note": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+  "nota": "5 % es del orden de la exactitud de alcance que suelen declarar los fabricantes de relés de distancia; se usa como tolerancia de aceptación de la cadena de medida, no como norma.",
+  "max_rf_ohm": 0.011,
+  "rf_max_ohm": 0.011,
+  "line_own_fault_tol_pct_zl": 5.0,
+  "falla_propia_linea_tol_pct_ZL": 5.0,
+  "infeed_tol_pct_z": 5.0,
+  "infeed_tol_pct_Z": 5.0,
+  "infeed_line": "8-9",
+  "infeed_linea": "8-9",
+  "infeed_relay": "DR2'9",
+  "infeed_rele": "DR2'9",
+  "f1_window_cycles": [
+   2.0,
+   -0.5
+  ],
+  "ventana_F1_ciclos": [
+   2.0,
+   -0.5
+  ],
+  "f2_window_cycles": [
+   3.0,
+   50.0
+  ],
+  "ventana_F2_ciclos": [
+   3.0,
+   50.0
+  ],
+  "diagnostic_subwindows": [
+   [
+    3,
+    15
+   ],
+   [
+    15,
+    30
+   ],
+   [
+    30,
+    50
+   ]
+  ],
+  "subventanas_diagnostico": [
+   [
+    3,
+    15
+   ],
+   [
+    15,
+    30
+   ],
+   [
+    30,
+    50
+   ]
+  ]
+ },
+ "G5_convergencia": {
+  "note": "Puerta de uso del plan maestro T14.6 (pre-registrada 15-oct). Ventana [2,5) ciclos (plan §5.3). Geometría y pickup sin dirección/PSB/temporizadores (alcance declarado).",
+  "nota": "Puerta de uso del plan maestro T14.6 (pre-registrada 15-oct). Ventana [2,5) ciclos (plan §5.3). Geometría y pickup sin dirección/PSB/temporizadores (alcance declarado).",
+  "window_cycles": [
+   2.0,
+   5.0
+  ],
+  "ventana_ciclos": [
+   2.0,
+   5.0
+  ],
+  "prefault_tol_pct": 0.1,
+  "prefalla_tol_pct": 0.1,
+  "max_phasor_diff_pct": 1.0,
+  "dfasor_max_pct": 1.0,
+  "dz_rms_max_pct": 1.0,
+  "dZ_rms_max_pct": 1.0,
+  "dz_max_max_pct": 2.0,
+  "dZ_max_max_pct": 2.0,
+  "reach_boundary_band_pct": 2.0,
+  "banda_frontera_pct_alcance": 2.0,
+  "relays": [
+   "DR2'9",
+   "R9-2'",
+   "R4-9",
+   "R9C-4",
+   "R8-9",
+   "R9-8"
+  ],
+  "reles": [
+   "DR2'9",
+   "R9-2'",
+   "R4-9",
+   "R9C-4",
+   "R8-9",
+   "R9-8"
+  ],
+  "folders": {
+   "paso_1": "<BASE_PF>/piloto_ninebus",
+   "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+   "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+   "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+   "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+  },
+  "carpetas": {
+   "paso_1": "<BASE_PF>/piloto_ninebus",
+   "paso_2": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_2",
+   "paso_4": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_4",
+   "paso_8": "auditoria_z3_2026-10-14/contraste_fisico/casos_ancla_protocolo_v4/G0_paso_8_diagnostico",
+   "paso_16": "auditoria_z3_2026-10-14/contraste_fisico/aislamiento_oscilacion_v5/base_paso16"
+  },
+  "required_comparisons": [
+   {
+    "id": "A1:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A1:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A2:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A2:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A3:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A3:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A4:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A4:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A5:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A5:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A1:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A1:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   },
+   {
+    "id": "A2:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A2:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   }
+  ],
+  "comparaciones_requeridas": [
+   {
+    "id": "A1:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A1:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A2:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A2:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A3:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A3:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v11_loc7_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A4:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A4:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v08_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A5:paso_1-paso_2",
+    "a": "paso_1",
+    "b": "paso_2",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 78.125,
+    "dt_b_us": 39.0625
+   },
+   {
+    "id": "A5:paso_2-paso_4",
+    "a": "paso_2",
+    "b": "paso_4",
+    "caso": "v09_loc7_bc_k0",
+    "tipo": "bc",
+    "dt_a_us": 39.0625,
+    "dt_b_us": 19.53125
+   },
+   {
+    "id": "A1:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A1:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v08_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   },
+   {
+    "id": "A2:paso_4-paso_8",
+    "a": "paso_4",
+    "b": "paso_8",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 19.53125,
+    "dt_b_us": 9.765625
+   },
+   {
+    "id": "A2:paso_8-paso_16",
+    "a": "paso_8",
+    "b": "paso_16",
+    "caso": "v11_loc5_abcg_k0",
+    "tipo": "abcg",
+    "dt_a_us": 9.765625,
+    "dt_b_us": 4.8828125
+   }
+  ],
+  "sentinels": {
+   "carpeta": "certificacion/convergencia_campana",
+   "pasos": [
+    "paso_1",
+    "paso_2",
+    "paso_4"
+   ],
+   "dt_us": {
+    "paso_1": 78.125,
+    "paso_2": 39.0625,
+    "paso_4": 19.53125
+   },
+   "pares": [
+    [
+     "paso_1",
+     "paso_2"
+    ],
+    [
+     "paso_2",
+     "paso_4"
+    ]
+   ],
+   "nota": "Modelo de PRODUCCIÓN ('Nine-bus System'), generador de la campaña sin cambios (sha 27bff7f1…), con generar_validacion_ninebus.py: dtemt leído de vuelta (integracion.json), salida en cada paso del solver y malla = pasos de producción (t_nativo_s), falla en un paso de producción. Comparaciones fijadas el 24-oct ANTES de simular.",
+   "casos": [
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v08",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v08",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v09",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    }
+   ]
+  },
+  "centinelas": {
+   "carpeta": "certificacion/convergencia_campana",
+   "pasos": [
+    "paso_1",
+    "paso_2",
+    "paso_4"
+   ],
+   "dt_us": {
+    "paso_1": 78.125,
+    "paso_2": 39.0625,
+    "paso_4": 19.53125
+   },
+   "pares": [
+    [
+     "paso_1",
+     "paso_2"
+    ],
+    [
+     "paso_2",
+     "paso_4"
+    ]
+   ],
+   "nota": "Modelo de PRODUCCIÓN ('Nine-bus System'), generador de la campaña sin cambios (sha 27bff7f1…), con generar_validacion_ninebus.py: dtemt leído de vuelta (integracion.json), salida en cada paso del solver y malla = pasos de producción (t_nativo_s), falla en un paso de producción. Comparaciones fijadas el 24-oct ANTES de simular.",
+   "casos": [
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v08",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc5_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_abcg_R0p01__DFIG_v11",
+     "tipo": "abcg",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v08",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F1_loc7_bc_R0p01__DFIG_v09",
+     "tipo": "bc",
+     "origen": "equivalente de campaña del ancla"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__DFIG_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_10_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_50_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    },
+    {
+     "id": "F2_L89_90_bc_R0p01__SYNC_EQ_v11",
+     "tipo": "bc",
+     "origen": "centinela F2"
+    }
+   ]
+  },
+  "rel_prefault_phasor_floor": 0.05,
+  "piso_fasor_rel_prefalla": 0.05,
+  "min_coverage_frac": 0.95,
+  "cobertura_min_frac": 0.95,
+  "native_time_column": "t_nativo_s",
+  "columna_tiempo_nativo": "t_nativo_s",
+  "max_interpolation_bound_rel": 0.001,
+  "cota_interp_max_rel": 0.001,
+  "temporal_evidence_note": "Cada lado de una comparación debe estar en muestras nativas (columna t_nativo_s) o, si no, interpolado linealmente desde su propia solución nativa con un ESTIMADOR EMPÍRICO del error de interpolación <= 0,1 % del pico de prefalla del canal en la ventana de G5 (cota_interpolacion.jsonl; máximo sobre los canales V/I). El estimador es el residuo de predecir cada muestra nativa desde sus dos vecinas, dividido entre 4; no es una cota matemática: supone que la señal es suave a la escala del paso fino (sin contenido relevante cerca de su frecuencia de Nyquist, que es >= 6,4 kHz, muy por encima del filtro de 400 Hz del relé). Además, desde v1.8, las dos corridas deben dar sus valores en los MISMOS instantes reales (t_efectivo_s, |Δ| <= 1 ns fila a fila). El paso de producción de las comparaciones de campaña (paso_1) debe estar siempre en muestras nativas.",
+  "evidencia_temporal_nota": "Cada lado de una comparación debe estar en muestras nativas (columna t_nativo_s) o, si no, interpolado linealmente desde su propia solución nativa con un ESTIMADOR EMPÍRICO del error de interpolación <= 0,1 % del pico de prefalla del canal en la ventana de G5 (cota_interpolacion.jsonl; máximo sobre los canales V/I). El estimador es el residuo de predecir cada muestra nativa desde sus dos vecinas, dividido entre 4; no es una cota matemática: supone que la señal es suave a la escala del paso fino (sin contenido relevante cerca de su frecuencia de Nyquist, que es >= 6,4 kHz, muy por encima del filtro de 400 Hz del relé). Además, desde v1.8, las dos corridas deben dar sus valores en los MISMOS instantes reales (t_efectivo_s, |Δ| <= 1 ns fila a fila). El paso de producción de las comparaciones de campaña (paso_1) debe estar siempre en muestras nativas."
+ },
+ "G6_pares": {
+  "p_tol_pct": 1.0,
+  "P_tol_pct": 1.0,
+  "p_tol_mw": 1.0,
+  "P_tol_MW": 1.0,
+  "q_tol_pct_s": 2.0,
+  "Q_tol_pct_S": 2.0,
+  "q_tol_mvar": 2.0,
+  "Q_tol_Mvar": 2.0,
+  "v1_tol_pct": 0.5,
+  "V1_tol_pct": 0.5
+ },
+ "G7_referencia_bera": {
+  "note": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+  "nota": "Puerta informativa: no se aprueba ni se rechaza; exige que se reporten error y correlación juntos y que cuadren con el paper.",
+  "paper_figures": {
+   "pares": 316,
+   "r_pico": 0.989,
+   "r_I1": 0.985,
+   "r_I2": 0.972
+  },
+  "cifras_paper": {
+   "pares": 316,
+   "r_pico": 0.989,
+   "r_I1": 0.985,
+   "r_I2": 0.972
+  }
+ },
+ "G8_reproducibilidad": {
+  "cases_per_network": 3,
+  "casos_por_red": 3,
+  "numerical_tol": 1e-09,
+  "tol_numerica": 1e-09,
+  "integral": "auditoria_z3_2026-10-14/reprocesado_integral_v1",
+  "min_sources": 4,
+  "fuentes_min": 4,
+  "min_tests": 15,
+  "tests_min": 15,
+  "package": {
+   "pipeline/analyze_event_matrix.py": "<BASE_PF>/analyze_event_matrix.py",
+   "pipeline/reference_relay.py": "<BASE_PF>/reference_relay.py"
+  },
+  "paquete": {
+   "pipeline/analyze_event_matrix.py": "<BASE_PF>/analyze_event_matrix.py",
+   "pipeline/reference_relay.py": "<BASE_PF>/reference_relay.py"
+  }
+ },
+ "G9_revision_independiente": {
+  "reviewer": "",
+  "revisor": "",
+  "date": "",
+  "fecha": "",
+  "scope": "",
+  "alcance": "",
+  "result": "",
+  "resultado": "",
+  "minutes": "",
+  "acta": ""
+ },
+ "G10_eventos_y_medida": {
+  "note": "Comprobaciones que no usan LAZOS[tipo] ni zonas: (a) orientación y punto de medida de los terminales con prefalla en ambos extremos; (b) ubicación de cada falla en línea por el método de dos extremos (insensible a Rf e infeed); (d) fallas detrás de T WF: lazos elegidos por la etiqueta frente a lazos que responden (informativo).",
+  "nota": "Comprobaciones que no usan LAZOS[tipo] ni zonas: (a) orientación y punto de medida de los terminales con prefalla en ambos extremos; (b) ubicación de cada falla en línea por el método de dos extremos (insensible a Rf e infeed); (d) fallas detrás de T WF: lazos elegidos por la etiqueta frente a lazos que responden (informativo).",
+  "a_max_residual_frac": 0.2,
+  "a_residuo_max_frac": 0.2,
+  "a_note": "|I_S + I_R - jB/2 (V_S+V_R)| <= 0,20·max(|I_S|,|I_R|) en prefalla (pi). Diseñado para detectar signo o canal equivocado (residuo ~2·I), no para medir exactitud.",
+  "a_nota": "|I_S + I_R - jB/2 (V_S+V_R)| <= 0,20·max(|I_S|,|I_R|) en prefalla (pi). Diseñado para detectar signo o canal equivocado (residuo ~2·I), no para medir exactitud.",
+  "a_min_losses_frac": -0.02,
+  "a_perdidas_min_frac": -0.02,
+  "a_min_current_ka": 0.02,
+  "a_corriente_min_kA": 0.02,
+  "b_tol_line_frac": 0.03,
+  "b_tol_frac_linea": 0.03,
+  "b_note": "Error |m_est - m_etiqueta| <= 3 % de la longitud; m estimado con secuencia negativa en fallas desequilibradas y positiva en trifásicas; ventana [onset+2, fin-0,5) ciclos; mediana. Fuente débil y shunt pueden degradar la estimación: se reportan por línea y terminal.",
+  "b_nota": "Error |m_est - m_etiqueta| <= 3 % de la longitud; m estimado con secuencia negativa en fallas desequilibradas y positiva en trifásicas; ventana [onset+2, fin-0,5) ciclos; mediana. Fuente débil y shunt pueden degradar la estimación: se reportan por línea y terminal.",
+  "lines": {
+   "7-8": {
+    "km": 118.5882339477539,
+    "B_uS": 395.0799874722725,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "6-7": {
+    "km": 200.0,
+    "B_uS": 676.7499923706055,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "5-6": {
+    "km": 108.23529052734375,
+    "B_uS": 298.68999612377957,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-5": {
+    "km": 100.0,
+    "B_uS": 332.7000141143799,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "8-9": {
+    "km": 84.70588684082031,
+    "B_uS": 281.66000287741554,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-9": {
+    "km": 189.41000366210938,
+    "B_uS": 578.4446298976764,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "2'-9": {
+    "km": 100.0,
+    "B_uS": 329.9999952316284,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   }
+  },
+  "lineas": {
+   "7-8": {
+    "km": 118.5882339477539,
+    "B_uS": 395.0799874722725,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "6-7": {
+    "km": 200.0,
+    "B_uS": 676.7499923706055,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "5-6": {
+    "km": 108.23529052734375,
+    "B_uS": 298.68999612377957,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-5": {
+    "km": 100.0,
+    "B_uS": 332.7000141143799,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "8-9": {
+    "km": 84.70588684082031,
+    "B_uS": 281.66000287741554,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "4-9": {
+    "km": 189.41000366210938,
+    "B_uS": 578.4446298976764,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   },
+   "2'-9": {
+    "km": 100.0,
+    "B_uS": 329.9999952316284,
+    "fuente": "inventario_red.json (copia AUDIT 14-oct)"
+   }
+  }
+ },
+ "G11_resimulacion_eventos": {
+  "note": "Re-simulación de casos F1 de la campaña con generar_validacion_ninebus.py (LOTE EVENTOS), con el procedimiento de la campaña. Criterios fijados el 24-oct ANTES de simular. Responde a la revisión de lazos del 24-oct (punto 2).",
+  "nota": "Re-simulación de casos F1 de la campaña con generar_validacion_ninebus.py (LOTE EVENTOS), con el procedimiento de la campaña. Criterios fijados el 24-oct ANTES de simular. Responde a la revisión de lazos del 24-oct (punto 2).",
+  "folder": "certificacion/validacion_eventos",
+  "carpeta": "certificacion/validacion_eventos",
+  "plan": {
+   "variantes": [
+    "DFIG_v11",
+    "SYNC_EQ_v11"
+   ],
+   "ubicaciones": [
+    "loc1",
+    "loc2",
+    "loc3",
+    "loc5",
+    "loc7",
+    "loc8"
+   ],
+   "tipos": [
+    "ag",
+    "bg",
+    "cg",
+    "ab",
+    "bc",
+    "ac",
+    "abg",
+    "bcg",
+    "acg",
+    "abcg"
+   ],
+   "sin_parque": {
+    "ubicaciones": [
+     "loc1",
+     "loc2",
+     "loc3"
+    ],
+    "tipos": [
+     "ag",
+     "bc",
+     "abcg"
+    ]
+   }
+  },
+  "a_note": "(a) Cada EvtShc leído de vuelta coincide con lo pedido (destino, instante, i_shc, fases, R_f, X_f, fshcloc e ishclne en línea; despeje i_shc 4). El generador de validación aborta si no; aquí se vuelve a comprobar desde lo registrado.",
+  "a_nota": "(a) Cada EvtShc leído de vuelta coincide con lo pedido (destino, instante, i_shc, fases, R_f, X_f, fshcloc e ishclne en línea; despeje i_shc 4). El generador de validación aborta si no; aquí se vuelve a comprobar desde lo registrado.",
+  "b_note": "(b) Tipo observado por KCL (corriente de falla incremental: ciclo 2 menos ciclo -3; fase fallada si |I|>=0,25·max, tierra si |Ia+Ib+Ic|>=0,10·max; trifásica = 'abc') igual a la etiqueta. Excepción esperada y declarada: SIN_PARQUE en loc1/loc2 debe dar 'sin_corriente' (<0,02 kA), porque la barra queda aislada (hallazgo G3). Desde v1.8 el generador marca 'kcl_incompleto' si en la barra hay un elemento en servicio sin lado reconocible o la receta queda vacía, y 'kcl_inconsistente' si la suma de corrientes de la barra en prefalla supera el 5 % de la mayor (signo o conexión faltante); ambos impiden el aprobado. En línea, la corriente incremental (ciclo 2 menos ciclo -3) quita la carga capacitiva de prefalla; su cambio durante la falla (<= B·ΔV, decenas de A) es chico frente a corrientes de falla de kA y a los umbrales de 25 % y 10 %.",
+  "b_nota": "(b) Tipo observado por KCL (corriente de falla incremental: ciclo 2 menos ciclo -3; fase fallada si |I|>=0,25·max, tierra si |Ia+Ib+Ic|>=0,10·max; trifásica = 'abc') igual a la etiqueta. Excepción esperada y declarada: SIN_PARQUE en loc1/loc2 debe dar 'sin_corriente' (<0,02 kA), porque la barra queda aislada (hallazgo G3). Desde v1.8 el generador marca 'kcl_incompleto' si en la barra hay un elemento en servicio sin lado reconocible o la receta queda vacía, y 'kcl_inconsistente' si la suma de corrientes de la barra en prefalla supera el 5 % de la mayor (signo o conexión faltante); ambos impiden el aprobado. En línea, la corriente incremental (ciclo 2 menos ciclo -3) quita la carga capacitiva de prefalla; su cambio durante la falla (<= B·ΔV, decenas de A) es chico frente a corrientes de falla de kA y a los umbrales de 25 % y 10 %.",
+  "b_no_expected_current": [
+   [
+    "SIN_PARQUE",
+    "loc1"
+   ],
+   [
+    "SIN_PARQUE",
+    "loc2"
+   ]
+  ],
+  "b_sin_corriente_esperada": [
+   [
+    "SIN_PARQUE",
+    "loc1"
+   ],
+   [
+    "SIN_PARQUE",
+    "loc2"
+   ]
+  ],
+  "c_repro_rel_tol": 0.001,
+  "c_repro_tol_rel": 0.001,
+  "c_note": "(c) Reproducción: ambas ondas (publicada y re-simulada) deben tener TODOS los canales V/I requeridos de los 14 relés (G3_sanidad.canales_exentos para SIN_PARQUE), finitos, el mismo número de filas y la misma malla t_ciclos; una columna ausente impide el aprobado. Luego, max|Δ| <= 1e-3·max|x| del canal en la publicada, en todas las columnas comunes.",
+  "c_nota": "(c) Reproducción: ambas ondas (publicada y re-simulada) deben tener TODOS los canales V/I requeridos de los 14 relés (G3_sanidad.canales_exentos para SIN_PARQUE), finitos, el mismo número de filas y la misma malla t_ciclos; una columna ausente impide el aprobado. Luego, max|Δ| <= 1e-3·max|x| del canal en la publicada, en todas las columnas comunes.",
+  "d_window_cycles": [
+   2.0,
+   5.0
+  ],
+  "d_ventana_ciclos": [
+   2.0,
+   5.0
+  ],
+  "d_relays_by_location": {
+   "loc3": [
+    "R9-2'"
+   ],
+   "loc5": [
+    "DR2'9",
+    "R9-2'"
+   ],
+   "loc7": [
+    "R4-9",
+    "R9C-4"
+   ],
+   "loc8": [
+    "R8-9",
+    "R9-8"
+   ]
+  },
+  "d_reles_por_ubicacion": {
+   "loc3": [
+    "R9-2'"
+   ],
+   "loc5": [
+    "DR2'9",
+    "R9-2'"
+   ],
+   "loc7": [
+    "R4-9",
+    "R9C-4"
+   ],
+   "loc8": [
+    "R8-9",
+    "R9-8"
+   ]
+  },
+  "d_informative": [
+   [
+    "DFIG",
+    "DR2'9"
+   ]
+  ],
+  "d_informativo": [
+   [
+    "DFIG",
+    "DR2'9"
+   ]
+  ],
+  "d_note": "(d) DIAGNÓSTICO desde v1.8 (no decide la puerta): el menor |Z| de LAZOS[tipo] frente al menor de los seis lazos, en los relés de la línea fallada. Es heurístico (depende de infeed, transitorios y denominadores chicos). La validez de las fórmulas de lazo y su compensación de tierra la dan G4a (falla franca en la propia línea: |Z| = m·Z_L en cada terminal) y G10b (ubicación por dos extremos); la correspondencia evento-fases la dan (a) y (b).",
+  "d_nota": "(d) DIAGNÓSTICO desde v1.8 (no decide la puerta): el menor |Z| de LAZOS[tipo] frente al menor de los seis lazos, en los relés de la línea fallada. Es heurístico (depende de infeed, transitorios y denominadores chicos). La validez de las fórmulas de lazo y su compensación de tierra la dan G4a (falla franca en la propia línea: |Z| = m·Z_L en cada terminal) y G10b (ubicación por dos extremos); la correspondencia evento-fases la dan (a) y (b).",
+  "d_rel_tol": 0.05,
+  "d_tol_rel": 0.05,
+  "d_informative_all": true,
+  "d_informativo_todo": true
+ }
+}

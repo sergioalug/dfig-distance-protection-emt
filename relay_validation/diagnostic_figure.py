@@ -18,8 +18,8 @@ def elapsed(mask,fs):
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('out',type=Path);a=ap.parse_args()
     base=Path(r'D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9')
-    ns=load_legacy(base);folder=base/'matriz_z3_ninebus';idx=pd.read_csv(folder/'indice_matriz.csv')
-    idx=idx[idx.perfil!='PRUEBA'].drop_duplicates('archivo',keep='last')
+    ns=load_legacy(base);folder=base/'campaign_base';idx=pd.read_csv(folder/'case_index.csv')
+    idx=idx[idx.perfil!='TEST'].drop_duplicates('archivo',keep='last')
     case='F2_L89_50_bc_R0p01';relay="DR2'9";fs=ns['F']*ns['N_RELE']
     fig,axs=plt.subplots(4,2,figsize=(12,13));summary=[]
     for col,var in enumerate(['DFIG','SYNC_EQ']):

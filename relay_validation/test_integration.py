@@ -5,6 +5,8 @@ import pandas as pd
 from reprocess import load_legacy
 
 BASE=Path(r'D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9')
+if not (BASE / 'analyze_event_matrix.py').exists():
+    BASE = Path(__file__).resolve().parent.parent / 'pipeline'
 
 
 class MeasurementTests(unittest.TestCase):

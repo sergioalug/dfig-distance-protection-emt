@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
-ARCHIVOS = ["checks.py", "validation_utils.py", "test_checks.py", "criterios_certificacion.json",
+ARCHIVOS = ["checks.py", "validation_utils.py", "test_checks.py", "verification_criteria.json",
             "build_notebook.py", "Verification_Dataset_NineBus.ipynb", "generate_validation_runs.py",
             "package_manifest.py", "analyze_fine_convergence.py", "README.md"]
 
@@ -18,12 +18,12 @@ def sha(p):
 
 
 def versiones():
-    crit = json.loads((AQUI / "criterios_certificacion.json").read_text(encoding="utf-8"))["version"]
+    crit = json.loads((AQUI / "verification_criteria.json").read_text(encoding="utf-8"))["version"]
     v = {}
     for f in ("checks.py",):
         m = re.search(r'^VERSION = "([0-9.]+)"', (AQUI / f).read_text(encoding="utf-8"), re.M)
         v[f] = m.group(1) if m else None
-    v["criterios_certificacion.json"] = crit
+    v["verification_criteria.json"] = crit
     return v
 
 
@@ -43,7 +43,7 @@ if __name__ == "__main__":
         raise SystemExit("different versions: %s" % v)
     g = re.search(r'^VERSION = "([0-9.]+)"', (AQUI / "generate_validation_runs.py").read_text(encoding="utf-8"), re.M)
     m = {"version": next(iter(v.values())), "version_generador_validacion": g.group(1) if g else None,
-         "fecha": time.strftime("%Y-%m-%d %H:%M"),
+         "date": time.strftime("%Y-%m-%d %H:%M"),
          "archivos": {k: sha(AQUI / k) for k in ARCHIVOS if (AQUI / k).exists()}}
     (AQUI / "PACKAGE_MANIFEST.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
     print("package v%s frozen: %d files" % (m["version"], len(m["archivos"])))

@@ -9,7 +9,7 @@ v2 (25-Oct, external review):
   - the observed order p is computed PER LOOP, only with consecutive pairs of ratio 2, finite metrics and differences
     that decrease; if the series is not monotonic "no monótona" (non-monotonic) is reported and nothing is extrapolated.
 
-    py -3.14 analyze_fine_convergence.py  [folder]   (default D:/Dataset/certificacion/convergencia_fina)
+    py -3.14 analyze_fine_convergence.py  [folder]   (default D:/Dataset/verification_runs/convergence_fine)
 """
 import json
 import math
@@ -21,7 +21,7 @@ import pandas as pd
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
-METR = ("dZ_rms_pct_rho3", "dZ_max_pct_rho3", "dfasor_max_pct")
+METR = ("dz_rms_pct_rho3", "dz_max_pct_rho3", "max_phasor_diff_pct")
 
 
 def _fin(x):
@@ -38,8 +38,8 @@ def cumple_par(g, c):
         return False, "not evaluable: " + ", ".join(f"{r.lazo} ({r.motivo})" for r in no_ev.itertuples())
     mal = []
     for r in g.itertuples():
-        for k, lim in (("dZ_rms_pct_rho3", c["dZ_rms_max_pct"]), ("dZ_max_pct_rho3", c["dZ_max_max_pct"]),
-                       ("dfasor_max_pct", c["dfasor_max_pct"])):
+        for k, lim in (("dz_rms_pct_rho3", c["dZ_rms_max_pct"]), ("dz_max_pct_rho3", c["dZ_max_max_pct"]),
+                       ("max_phasor_diff_pct", c["max_phasor_diff_pct"])):
             v = getattr(r, k)
             if not _fin(v):
                 mal.append(f"{r.lazo} {k} not finite")
@@ -95,9 +95,9 @@ def resumir(F, c):
 
 def main():
     import checks as P
-    carpeta = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"D:\Dataset\certificacion\convergencia_fina")
+    carpeta = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"D:\Dataset\verification_runs\convergence_fine")
     codigo = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(r"D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9")
-    crit = json.loads((AQUI / "criterios_certificacion.json").read_text(encoding="utf-8"))
+    crit = json.loads((AQUI / "verification_criteria.json").read_text(encoding="utf-8"))
     c = crit["G5_convergencia"]
     ns = P.cargar_definiciones(codigo)
     pasos = sorted([p for p in carpeta.glob("paso_*") if p.is_dir()], key=lambda p: int(p.name.split("_")[1]))
@@ -113,7 +113,7 @@ def main():
             for r in P.comparar_par(ns, D[a], D[b], tipo, c, 78.125e-6 / a, c["reles"]):
                 filas.append(dict(caso=caso, a=a, b=b, clase=clase, rele=r.get("rele"), lazo=r.get("lazo"),
                                   evaluable=bool(r.get("evaluable", False)), motivo=r.get("motivo", ""),
-                                  **{k: r.get(k, float("nan")) for k in METR + ("clasif_distinta_fuera_banda", "pickup_ok")}))
+                                  **{k: r.get(k, float("nan")) for k in METR + ("diff_class_out_of_band", "pickup_ok")}))
     F = pd.DataFrame(filas)
     F.to_csv(carpeta / "diagnostico_convergencia_fina.csv", index=False)
     pares, ordenes = resumir(F, c)

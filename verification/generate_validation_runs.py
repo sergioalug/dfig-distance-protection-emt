@@ -6,32 +6,32 @@ PowerFactory interface CLOSED, from any folder (next to validation_utils.py):
                                                                CONVERGENCIA_FINA completo ...)
 
 LOTE = "CONVERGENCIA_FINA" (DFIG diagnostic): 3 F1 cases with DFIG (loc7 bc at 8 and 9 m/s, loc5 abcg at 11 m/s)
-    with the production step, /2, /4, /8 and /16, as in CONVERGENCIA. Output in convergencia_fina/.
+    with the production step, /2, /4, /8 and /16, as in CONVERGENCIA. Output in convergence_fine/.
 
 There is no need to edit this file: the batch and the mode are given as arguments (if it is edited, its fingerprint
 changes and a half-finished run cannot be resumed).
 
 It uses EXACTLY the campaign generator (it checks its SHA-256 before touching anything): it runs its
-definitions section (connection, DFIG / SYNC_EQ / SIN_PARQUE variants, events, reading of results) and replaces only the
+definitions section (connection, DFIG / SYNC_EQ / NO_FARM variants, events, reading of results) and replaces only the
 main loop. Nothing is written in the campaign folder.
 
 LOTE = "CONVERGENCIA"  (G5, gate T14.6 of the master plan)
     11 campaign cases, each with the production EMT step, /2 and /4:
       - campaign equivalents of the 5 anchors: F1_loc5_abcg (DFIG 8 and 11 m/s), F1_loc7_abcg (11), F1_loc7_bc (8 and 9)
       - sentinels F2_L89_{10,50,90}_bc_R0p01, DFIG and SYNC_EQ at 11 m/s (includes the frequency drift of SYNC_EQ)
-    Output: D:/Dataset/certificacion/convergencia_campana/paso_1|paso_2|paso_4/<id>__<variant>.csv
-      - integracion.json: dtemt READ BACK from PowerFactory after changing it.
+    Output: D:/Dataset/verification_runs/convergence_campaign/paso_1|paso_2|paso_4/<id>__<variant>.csv
+      - integration.json: dtemt READ BACK from PowerFactory after changing it.
       - The ElmRes stores every solver step; the fault is moved to the closest production step
         (<= 39 us; the same instant in the three steps).
       - Production: each row is the NATIVE sample closest to the grid T/128 (F1) or T/64 (F2) (t_nativo_s).
-        Those instants are stored in malla_referencia/<case>.json.
+        Those instants are stored in reference_grid/<case>.json.
       - /2 and /4: PowerFactory takes two sub-steps proportional to its step at each event, so after the fault there
         are no common native instants. The values are linearly INTERPOLATED from the fine native solution to those
-        same instants; cota_interpolacion.jsonl stores an EMPIRICAL ESTIMATOR of the interpolation error.
+        same instants; interpolation_bound.jsonl stores an EMPIRICAL ESTIMATOR of the interpolation error.
       - t_efectivo_s (all runs): real instant of each row; G5 requires it to coincide between runs.
-      - nativo/<case>.csv.gz: the original native samples of the V/I channels (to repeat the analysis).
-      - paridad_lectura.jsonl: fast reading (ComRes) versus GetValue; above PARIDAD_MAX the run aborts.
-      - tiempo_nativo_resumen.jsonl: actual solver step and its sub-steps.
+      - native/<case>.csv.gz: the original native samples of the V/I channels (to repeat the analysis).
+      - read_parity.jsonl: fast reading (ComRes) versus GetValue; above PARIDAD_MAX the run aborts.
+      - native_time_summary.jsonl: actual solver step and its sub-steps.
 
 LOTE = "EVENTOS"  (loop review of 24-Oct)
     Re-simulates F1 campaign cases with the campaign procedure (same instant, same interpolation) and:
@@ -40,13 +40,13 @@ LOTE = "EVENTOS"  (loop review of 24-Oct)
         with completeness and pre-fault residual checks), incremental with respect to the pre-fault, and classifies the
         OBSERVED type without using the label or the loop selection
     Cases: loc1, loc2, loc3 (behind and on both sides of T WF), loc5 (internal to DR2'9), loc7 (Line 4-9), loc8
-    (Line 8-9) x 10 types x R 0.01 ohm, DFIG and SYNC_EQ at 11 m/s; plus SIN_PARQUE at loc1-3 (ag, bc, abcg).
-    Output: D:/Dataset/certificacion/validacion_eventos/<variant>/F1_FALLA/<id>.csv.gz + indice_eventos.csv
+    (Line 8-9) x 10 types x R 0.01 ohm, DFIG and SYNC_EQ at 11 m/s; plus NO_FARM at loc1-3 (ag, bc, abcg).
+    Output: D:/Dataset/verification_runs/event_resimulation/<variant>/F1_FAULT/<id>.csv.gz + event_index.csv
 
-PRUEBA = True: a single case (and only paso_1 and paso_2 in CONVERGENCIA), in *_prueba folders (each test starts
+PRUEBA = True: a single case (and only paso_1 and paso_2 in CONVERGENCIA), in *_test folders (each test starts
 clean; the previous one is renamed).
 
-RESTORATION. Before its first own modification a persistent inventory is saved (estado_validacion.json):
+RESTORATION. Before its first own modification a persistent inventory is saved (validation_state.json):
 dtemt, dtout, tstop, assigned ElmRes and crowbar parameters (the generator saves those of DFIG, T WF and
 loads separately). At the end, or if the run fails, everything is restored and EACH value is READ BACK. If something does not match, the
 state stays "activo", the script ends with an error and the next run restores from the inventory before
@@ -61,18 +61,18 @@ see SHA_GENERADOR and provenance/translation_map.json).
 import sys, os, io, csv, gzip, json, math, cmath, time
 
 # =============================================================================
-LOTE = "CONVERGENCIA"                    # "CONVERGENCIA" | "EVENTOS"
+LOTE = "CONVERGENCE"                    # "CONVERGENCIA" | "EVENTOS"
 PRUEBA = True                            # first True; then False for the complete batch
 PROYECTO_VALIDACION = None               # None = "Nine-bus System" ; or the name of an identified copy
 GENERADOR = r"D:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9\generate_event_matrix.py"
-SALIDA_BASE = r"D:\Dataset\certificacion"
+SALIDA_BASE = r"D:\Dataset\verification_runs"
 SHA_GENERADOR = {"27bff7f1891bf9b06785920ab3de6ac3c6950e379190ace62fcba23e3ad32bc3",   # generar_matriz_z3_ninebus.py (campaign)
                  "9726d544adfe19b499fffc8907abae231f215de71a1688bba00e601afd7dc8a5"}   # generate_event_matrix.py (English translation)
 DTEMT_PRODUCCION_US = 78.125
 FACTORES = [1, 2, 4]
 PARIDAD_MAX = 1e-5                       # |ComRes - GetValue| / max(1, |GetValue|) in the V/I channels
 KCL_RESIDUO_MAX = 0.05                   # sum of the currents of a bus in the pre-fault interval / largest current
-VERSION = "1.10"
+VERSION = "2.0"
 # =============================================================================
 # Batch and mode from the command line (so the file is not edited and its fingerprint does not change):
 #     py -3.9 generate_validation_runs.py EVENTOS prueba
@@ -80,10 +80,10 @@ VERSION = "1.10"
 #     py -3.9 generate_validation_runs.py CONVERGENCIA completo
 for _a in sys.argv[1:]:
     _a = _a.strip().upper()
-    if _a in ("CONVERGENCIA", "EVENTOS", "CONVERGENCIA_FINA"):
+    if _a in ("CONVERGENCE", "EVENTS", "FINE_CONVERGENCE"):
         LOTE = _a
-    elif _a in ("PRUEBA", "COMPLETO"):
-        PRUEBA = _a == "PRUEBA"
+    elif _a in ("TEST", "FULL"):
+        PRUEBA = _a == "TEST"
     else:
         raise SystemExit("Unknown argument '%s'. Usage: py -3.9 generate_validation_runs.py "
                          "CONVERGENCIA|CONVERGENCIA_FINA|EVENTOS prueba|completo" % _a)
@@ -93,7 +93,7 @@ PRUEBA = os.environ.get("VALIDACION_PRUEBA", str(PRUEBA)) == "True"
 GENERADOR = os.environ.get("VALIDACION_GENERADOR", GENERADOR)
 SALIDA_BASE = os.environ.get("VALIDACION_SALIDA", SALIDA_BASE)
 PROYECTO_VALIDACION = os.environ.get("VALIDACION_PROYECTO", PROYECTO_VALIDACION)
-INDICE_CAMPANA = os.path.join(os.path.dirname(GENERADOR), "matriz_z3_ninebus", "indice_matriz.csv")
+INDICE_CAMPANA = os.path.join(os.path.dirname(GENERADOR), "campaign_base", "case_index.csv")
 PROYECTO_PROD = "Nine-bus System"
 PROYECTO_USO = PROYECTO_VALIDACION or PROYECTO_PROD
 
@@ -106,22 +106,22 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import validation_utils as VU
 
-sufijo = "_prueba" if PRUEBA else ""
-if LOTE == "CONVERGENCIA":
-    SALIDA = os.path.join(SALIDA_BASE, "convergencia_campana" + sufijo)
-elif LOTE == "CONVERGENCIA_FINA":
-    SALIDA = os.path.join(SALIDA_BASE, "convergencia_fina" + sufijo)
-elif LOTE == "EVENTOS":
-    SALIDA = os.path.join(SALIDA_BASE, "validacion_eventos" + sufijo)
+sufijo = "_test" if PRUEBA else ""
+if LOTE == "CONVERGENCE":
+    SALIDA = os.path.join(SALIDA_BASE, "convergence_campaign" + sufijo)
+elif LOTE == "FINE_CONVERGENCE":
+    SALIDA = os.path.join(SALIDA_BASE, "convergence_fine" + sufijo)
+elif LOTE == "EVENTS":
+    SALIDA = os.path.join(SALIDA_BASE, "event_resimulation" + sufijo)
 else:
     raise SystemExit("LOTE must be CONVERGENCIA or EVENTOS")
 if PRUEBA and os.path.isdir(SALIDA):            # each test starts clean; the previous one is kept apart
     os.replace(SALIDA, SALIDA + "_anterior_" + time.strftime("%Y%m%d_%H%M%S"))
 os.makedirs(SALIDA, exist_ok=True)
-DIR_GEN = os.path.join(SALIDA_BASE, "_generador_validacion")     # own log and state of the generator
+DIR_GEN = os.path.join(SALIDA_BASE, "_validation_generator")     # own log and state of the generator
 os.makedirs(DIR_GEN, exist_ok=True)
-ESTADO_VAL = os.path.join(SALIDA_BASE, "estado_validacion.json")
-_log = io.open(os.path.join(SALIDA, "generar_validacion.txt"), "a", encoding="utf-8")
+ESTADO_VAL = os.path.join(SALIDA_BASE, "validation_state.json")
+_log = io.open(os.path.join(SALIDA, "validation_runs.txt"), "a", encoding="utf-8")
 
 
 def Q(s=""):
@@ -178,7 +178,7 @@ def leer_estado_previo():
 
 
 def escribir_estado(activo, inventario, extra=None):
-    d = {"activo": activo, "lote": LOTE, "fecha": time.strftime("%Y-%m-%d %H:%M"), "inventario": inventario,
+    d = {"activo": activo, "lote": LOTE, "date": time.strftime("%Y-%m-%d %H:%M"), "inventario": inventario,
          "huella": HUELLA}
     d.update(extra or {})
     tmp = ESTADO_VAL + ".tmp"
@@ -296,7 +296,7 @@ try:
     exec(compile(src_def, GENERADOR, "exec"), G)
     LISTO_PF = True
     app, inc, sim, ldf, caso, prj = G["app"], G["inc"], G["sim"], G["ldf"], G["caso"], G["prj"]
-    leer, nombre, ruta, clase, existe = G["leer"], G["nombre"], G["ruta"], G["clase"], G["existe"]
+    leer, nombre, ruta, clase, existe = G["leer"], G["nombre"], G["ruta"], G["clase"], G["exists"]
     T, W, T_REF = G["T"], G["W"], G["T_REF"]
     if nombre(prj) != PROYECTO_USO:
         raise SystemExit("The active project is '%s', not '%s'" % (nombre(prj), PROYECTO_USO))
@@ -306,9 +306,9 @@ try:
     if previo.get("activo"):
         inv_prev = previo.get("inventario")
         if not inv_prev or inv_prev.get("proyecto") != nombre(prj):
-            raise SystemExit("estado_validacion.json says that a previous run did not finish and has no inventory "
+            raise SystemExit("validation_state.json says that a previous run did not finish and has no inventory "
                              "of this project: check the project by hand and delete that file")
-        Q("  !! the previous validation run did not finish (%s): restoring from its inventory" % previo.get("fecha"))
+        Q("  !! the previous validation run did not finish (%s): restoring from its inventory" % previo.get("date"))
         f_prev = aplicar_inventario(inv_prev)
         if f_prev:
             raise SystemExit("could not restore the previous run: %s" % "; ".join(f_prev))
@@ -346,14 +346,14 @@ def ctx_de(var, v):
 
 
 def plan_del_lote():
-    if LOTE == "CONVERGENCIA":
+    if LOTE == "CONVERGENCE":
         plan = [("DFIG", 8, "F1_loc5_abcg_R0p01"), ("DFIG", 11, "F1_loc5_abcg_R0p01"),
                 ("DFIG", 11, "F1_loc7_abcg_R0p01"), ("DFIG", 8, "F1_loc7_bc_R0p01"), ("DFIG", 9, "F1_loc7_bc_R0p01")]
         plan += [(var, 11, "F2_L89_%02d_bc_R0p01" % p) for var in ("DFIG", "SYNC_EQ") for p in (10, 50, 90)]
         if PRUEBA:
             plan = [("DFIG", 11, "F2_L89_50_bc_R0p01")]
         return plan, (FACTORES if not PRUEBA else [1, 2])
-    if LOTE == "CONVERGENCIA_FINA":
+    if LOTE == "FINE_CONVERGENCE":
         # DFIG diagnostic (24-Oct): does the error halve with each halving of the step (first order) and from which
         # step is the difference between neighbouring steps below the T14.6 thresholds? Only F1 (0.46 s simulated).
         plan = [("DFIG", 8, "F1_loc7_bc_R0p01"), ("DFIG", 9, "F1_loc7_bc_R0p01"), ("DFIG", 11, "F1_loc5_abcg_R0p01")]
@@ -362,7 +362,7 @@ def plan_del_lote():
         return plan, [1, 2, 4, 8, 16]
     plan = [(var, 11, "F1_loc%d_%s_R0p01" % (k, tp)) for var in ("DFIG", "SYNC_EQ") for k in (1, 2, 3, 5, 7, 8)
             for tp in G["TODOS_TIPOS"]]
-    plan += [("SIN_PARQUE", None, "F1_loc%d_%s_R0p01" % (k, tp)) for k in (1, 2, 3) for tp in ("ag", "bc", "abcg")]
+    plan += [("NO_FARM", None, "F1_loc%d_%s_R0p01" % (k, tp)) for k in (1, 2, 3) for tp in ("ag", "bc", "abcg")]
     if PRUEBA:
         plan = [("DFIG", 11, "F1_loc5_bcg_R0p01")]
     return plan, [1]
@@ -388,15 +388,15 @@ def agrupar(plan):
 def verificar_manifiesto(plan, fact):
     """the output folder is only reused (resume) if it was produced by this same version with this same plan"""
     m = dict(HUELLA, lote=LOTE, plan=[list(x) for x in plan], factores=fact, dtemt_produccion=DTEMT_PROD)
-    f = os.path.join(SALIDA, "manifiesto.json")
+    f = os.path.join(SALIDA, "manifest.json")
     if os.path.isfile(f):
         prev = json.load(io.open(f, encoding="utf-8"))
-        dif = [k for k in m if k != "fecha" and prev.get(k) != m[k]]
+        dif = [k for k in m if k != "date" and prev.get(k) != m[k]]
         if dif:
             raise SystemExit("%s has results of another version or another plan (%s): move it before running"
                              % (SALIDA, ", ".join(dif)))
         return
-    m["fecha"] = time.strftime("%Y-%m-%d %H:%M")
+    m["date"] = time.strftime("%Y-%m-%d %H:%M")
     with io.open(f, "w", encoding="utf-8") as fh:
         json.dump(m, fh, indent=1)
 
@@ -436,7 +436,7 @@ def verificar_eventos(fam, d, t0):
     esp = VU.esperado_evento(d["tipo"], d["rf"], t0, t0 + d["dur"], pct)
     sc, clr = leer_eventos(obj)
     mal = VU.comparar_evento(esp, sc, clr, ruta(obj))
-    return mal, {"esperado": esp, "ruta_objeto": ruta(obj), "falla": sc, "despeje": clr}
+    return mal, {"expected": esp, "ruta_objeto": ruta(obj), "falla": sc, "despeje": clr}
 
 
 # --- 6. fault current by KCL (EVENTOS)
@@ -560,8 +560,8 @@ def exigir_corrida(rc, que):
 
 
 def correr_caso(var, v, fam, d, res, lista, fase_ref, factor, t0_fijo, nativo):
-    """nativo=False: campaign procedure (computed t0, output T/n, interpolation with the time of the
-    reading). nativo=True: fixed t0 (on a production step), output at each step."""
+    """native=False: campaign procedure (computed t0, output T/n, interpolation with the time of the
+    reading). native=True: fixed t0 (on a production step), output at each step."""
     idc = G["id_caso"](fam, d)
     ctx = ctx_de(var, v)
     th = math.radians(d.get("theta", 0.0))
@@ -612,17 +612,17 @@ def correr_caso(var, v, fam, d, res, lista, fase_ref, factor, t0_fijo, nativo):
         grid = [t_a + j * dt_out for j in range(n_filas)]
     cols = [x[0] for x in lista]
     on = [a for a, b in zip(s["t"], s.get("bypass") or []) if b is not None and b > 0.5]
-    fila = {"id": idc, "variante": var, "viento_ms": v or "", "ctx": ctx, "familia": fam, "factor_paso": factor,
-            "t_evento_s": "%.9f" % t0, "t0_campana_calculado_s": "%.9f" % t0_campana_calc,
+    fila = {"id": idc, "source_variant": var, "wind_speed_ms": v or "", "context": ctx, "family": fam, "factor_paso": factor,
+            "t_event_s": "%.9f" % t0, "t0_campana_calculado_s": "%.9f" % t0_campana_calc,
             "t0_indice_campana_s": T0_CAMPANA.get(os.path.join(ctx, fam, idc + ".csv.gz"), ""),
-            "tstop_s": "%.6f" % tstop, "n_ciclo": n_out, "filas_nativas_ElmRes": len(tn),
-            "crowbar_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t0), 1000 * (on[-1] - t0)),
-            "errores_emt": len(rc[3]), "seg_simulacion": "%.1f" % (time.time() - t1),
+            "t_stop_s": "%.6f" % tstop, "samples_per_cycle": n_out, "filas_nativas_ElmRes": len(tn),
+            "crowbar_active_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t0), 1000 * (on[-1] - t0)),
+            "emt_errors": len(rc[3]), "seg_simulacion": "%.1f" % (time.time() - t1),
             "paridad_max_rel": "%.3g" % pmax, "proyecto": nombre(prj), "version_envoltorio": VERSION,
             "eventos_leidos": json.dumps(ev, default=str)}
     fila.update(G["etiquetas"](fam, d))
-    with io.open(os.path.join(DIR_P_ACTUAL[0], "paridad_lectura.jsonl"), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps({"caso": "%s__%s" % (idc, ctx), "metodo": "ComRes versus GetValue (V2p_a, Iw_a "
+    with io.open(os.path.join(DIR_P_ACTUAL[0], "read_parity.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"caso": "%s__%s" % (idc, ctx), "method": "ComRes versus GetValue (V2p_a, Iw_a "
                              "complete; other V/I during the fault and 100 rows)", "error_max_rel": par, "filas": len(tn)}) + "\n")
     return idc, ctx, s, tn, grid, cols, t0, fila
 
@@ -665,7 +665,7 @@ def hechos_de(ruta_, carpeta):
         for r in csv.DictReader(fh):
             p = os.path.join(carpeta, r.get("archivo", ""))
             if r.get("archivo") and os.path.isfile(p) and os.path.getsize(p) > 0:
-                out.add((r["id"], r["ctx"]))
+                out.add((r["id"], r["context"]))
     return out
 
 
@@ -729,7 +729,7 @@ def lote_convergencia(plan, fact):
         meta = dict(HUELLA, dtemt_previo=DTEMT_PROD, dtemt_usado=dt_usado, factor=factor, unidad=UNIDAD_DT,
                     fecha=time.strftime("%Y-%m-%d %H:%M"), salida_ElmRes="each solver step",
                     nota="dtemt read back from ComInc after setting it")
-        f_meta = os.path.join(dir_p, "integracion.json")
+        f_meta = os.path.join(dir_p, "integration.json")
         if os.path.isfile(f_meta):
             prev = json.load(io.open(f_meta, encoding="utf-8"))
             if abs(float(prev["dtemt_usado"]) - dt_usado) > 1e-15:
@@ -763,9 +763,9 @@ def lote_convergencia(plan, fact):
                             json.dump(T0S, fh, indent=1)
                     _i, _c, s, tn, grid, cols, t0, fila = correr_caso(var, v, fam, d, res, lista, fase_ref, factor,
                                                                     T0S[clave]["t0_s"], True)
-                    with io.open(os.path.join(dir_p, "tiempo_nativo_resumen.jsonl"), "a", encoding="utf-8") as fh:
+                    with io.open(os.path.join(dir_p, "native_time_summary.jsonl"), "a", encoding="utf-8") as fh:
                         fh.write(json.dumps(dict({"caso": clave, "t0_s": t0}, **VU.resumen_nativo(tn))) + "\n")
-                    ref_ruta = os.path.join(SALIDA, "malla_referencia", clave + ".json")
+                    ref_ruta = os.path.join(SALIDA, "reference_grid", clave + ".json")
                     if factor == 1:
                         # reference instants = the production NATIVE rows closest to the ideal grid
                         idx, dist = VU.filas_mas_cercanas(tn, grid)
@@ -783,7 +783,7 @@ def lote_convergencia(plan, fact):
                             raise SystemExit("the reference grid of %s does not have the expected length" % clave)
                     vel = "DFIG_speed" if var == "DFIG" else ("SYNC_speed" if var == "SYNC_EQ" else None)
                     extra_c = [vel] if vel else []
-                    enc = ["t_ciclos", "t_s"] + cols + (["speed"] if vel else []) + ["t_efectivo_s"] + \
+                    enc = ["t_cycles", "t_s"] + cols + (["speed"] if vel else []) + ["t_efectivo_s"] + \
                           (["t_nativo_s"] if factor == 1 else [])
                     filas_ = []
                     if factor == 1:                      # exact native samples
@@ -801,7 +801,7 @@ def lote_convergencia(plan, fact):
                     # original native samples (V/I channels and speed), to repeat the analysis
                     c_nat = [c for c in cols if es_vi(c)] + extra_c
                     i0 = next((i for i, x in enumerate(tn) if x >= t0 - 0.1), 0)
-                    escribir_csv(os.path.join(dir_p, "nativo", clave + ".csv.gz"), ["t_nativo_s"] + c_nat,
+                    escribir_csv(os.path.join(dir_p, "native", clave + ".csv.gz"), ["t_nativo_s"] + c_nat,
                                  (["%.12f" % tn[i]] + ["%.10g" % s[c][i] if s.get(c) else "nan" for c in c_nat]
                                   for i in range(i0, len(tn))), True)
                     # empirical estimator of the interpolation error in the G5 window [2, 5) cycles
@@ -812,21 +812,21 @@ def lote_convergencia(plan, fact):
                             esc = max(pre) if pre and max(pre) > 0 else None
                             if esc:
                                 est[c] = VU.cota_interpolacion(tn, s[c], t0 + 2 * T, t0 + 5 * T) / esc
-                    with io.open(os.path.join(dir_p, "cota_interpolacion.jsonl"), "a", encoding="utf-8") as fh:
+                    with io.open(os.path.join(dir_p, "interpolation_bound.jsonl"), "a", encoding="utf-8") as fh:
                         fh.write(json.dumps({"caso": clave, "ventana_ciclos": [2, 5],
                                              "tipo": "empirical estimator (2nd-difference residual / 4), not a mathematical "
                                                      "bound; assumes a signal that is smooth at the scale of the fine step",
                                              "relativa_a": "pre-fault peak of the channel", "cota_por_canal": est}) + "\n")
                     c_max = max(est, key=est.get) if est else ""
                     fila.update({"archivo": clave + ".csv", "filas_malla": len(grid),
-                                 "muestras": "nativas" if factor == 1 else "interpolated to the production ones",
+                                 "samples": "nativas" if factor == 1 else "interpolated to the production ones",
                                  "estim_interp_rel_max": "%.3g" % est[c_max] if c_max else "",
                                  "estim_interp_canal": c_max, "seg_total": "%.1f" % (time.time() - t_c)})
                     anexar_indice(idx_p, fila)
                     Q("  /%d %-12s %-20s t0 %.6f (campaign %.6f) ; %d rows %s ; interp. %s (%s) ; parity %s ; "
-                      "crowbar %s ; %s s" % (factor, ctx, idc, t0, T0S[clave]["t0_campana_s"], len(grid), fila["muestras"],
+                      "crowbar %s ; %s s" % (factor, ctx, idc, t0, T0S[clave]["t0_campana_s"], len(grid), fila["samples"],
                                             fila["estim_interp_rel_max"], c_max, fila["paridad_max_rel"],
-                                            fila["crowbar_ms"] or "no", fila["seg_total"]))
+                                            fila["crowbar_active_ms"] or "no", fila["seg_total"]))
                 except RuntimeError as exc:
                     n_err += 1
                     G["borrar_eventos"]()
@@ -836,7 +836,7 @@ def lote_convergencia(plan, fact):
 
 
 def lote_eventos(plan):
-    idx_e = os.path.join(SALIDA, "indice_eventos.csv")
+    idx_e = os.path.join(SALIDA, "event_index.csv")
     hechos = hechos_de(idx_e, SALIDA)
     inc.SetAttribute("dtemt", DTEMT_PROD)
     n_err = 0
@@ -874,7 +874,7 @@ def lote_eventos(plan):
                 # same procedure as the campaign: interpolation with the time of the fast reading
                 datos = {c: G["interp_lista"](s["t"], s[c], grid) if s.get(c) else [float("nan")] * len(grid)
                          for c in cols_out}
-                enc = ["t_ciclos", "t_s"] + cols_out
+                enc = ["t_cycles", "t_s"] + cols_out
                 filas_ = [["%.5f" % ((g - t0) / T), "%.6g" % g] + ["%.6g" % datos[c][j] for c in cols_out]
                           for j, g in enumerate(grid)]
                 rel = os.path.join(ctx, fam, idc + ".csv.gz")
@@ -902,8 +902,8 @@ def lote_eventos(plan):
                     obs = VU.clasificar_falla(fz["a"], fz["b"], fz["c"])
                 et = d["tipo"]
                 ok_fz = None not in fz.values()
-                fila.update({"archivo": rel, "tipo_etiqueta": et, "tipo_observado": obs,
-                             "coincide": int(VU.tipo_comparable(obs) == VU.tipo_comparable(et)),
+                fila.update({"archivo": rel, "tipo_etiqueta": et, "observed_type": obs,
+                             "match": int(VU.tipo_comparable(obs) == VU.tipo_comparable(et)),
                              "IFa_kA": "%.4f" % abs(fz["a"]) if ok_fz else "",
                              "IFb_kA": "%.4f" % abs(fz["b"]) if ok_fz else "",
                              "IFc_kA": "%.4f" % abs(fz["c"]) if ok_fz else "",
@@ -914,7 +914,7 @@ def lote_eventos(plan):
                 anexar_indice(idx_e, fila)
                 Q("  %-12s %-20s label %-4s observed %-17s |IF| %s/%s/%s kA ; KCL residual %s ; crowbar %s ; %s s"
                   % (ctx, idc, et, obs, fila["IFa_kA"], fila["IFb_kA"], fila["IFc_kA"], fila["kcl_residuo_prefalla"] or "-",
-                     fila["crowbar_ms"] or "no", fila["seg_total"]))
+                     fila["crowbar_active_ms"] or "no", fila["seg_total"]))
             except RuntimeError as exc:
                 n_err += 1
                 G["borrar_eventos"]()
@@ -927,7 +927,7 @@ def lote_eventos(plan):
 N_ERR = 0
 if not DETENIDO:
     try:
-        TODOS = {G["id_caso"](f, d): (f, d) for f, d in G["familias"]("COMPLETO")}
+        TODOS = {G["id_caso"](f, d): (f, d) for f, d in G["familias"]("FULL")}
         PLAN, FACT = plan_del_lote()
         for _v, _w, _i in PLAN:
             caso_(_i)
@@ -936,10 +936,10 @@ if not DETENIDO:
         if os.path.isfile(INDICE_CAMPANA):
             with io.open(INDICE_CAMPANA, encoding="utf-8") as fh:
                 for r in csv.DictReader(fh):
-                    if r.get("perfil") != "PRUEBA":
-                        T0_CAMPANA[r["archivo"].replace("/", "\\")] = r.get("t_evento_s")
+                    if r.get("profile") != "TEST":
+                        T0_CAMPANA[r["archivo"].replace("/", "\\")] = r.get("t_event_s")
         verificar_manifiesto(PLAN, FACT)
-        N_ERR = lote_eventos(PLAN) if LOTE == "EVENTOS" else lote_convergencia(PLAN, FACT)
+        N_ERR = lote_eventos(PLAN) if LOTE == "EVENTS" else lote_convergencia(PLAN, FACT)
     except SystemExit as exc:
         DETENIDO = True
         Q("")
@@ -975,7 +975,7 @@ elif LISTO_PF and INVENTARIO is not None:
       % DTEMT_PROD)
 Q("END %s: %.0f s ; cases with failure %d ; %s" % (LOTE, time.time() - t_ini_total, N_ERR,
                                                   "DETENIDO" if DETENIDO else "completo"))
-Q("See the log %s" % os.path.join(SALIDA, "generar_validacion.txt"))
+Q("See the log %s" % os.path.join(SALIDA, "validation_runs.txt"))
 _log.close()
 if DETENIDO or FALLOS_RESTAURACION or N_ERR:
     sys.exit(1)

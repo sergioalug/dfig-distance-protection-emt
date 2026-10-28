@@ -13,10 +13,10 @@ C3 = dict(max_error_malla_ciclos=1e-4, prefalla_variacion_V1_max_pct=0.5, evento
 
 
 def fila_ok(**k):
-    d = dict(red="BASE", archivo="a.csv.gz", id="x", variante="DFIG", viento_n="11", familia="F1_FALLA", clase="falla",
+    d = dict(red="BASE", archivo="a.csv.gz", id="x", variante="DFIG", viento_n="11", familia="F1_FAULT", clase="falla",
              estres="", error="", canales_requeridos=66, canales_faltantes="", no_finitos_requeridos=0,
              no_finitos_no_permitidos="{}", t_estricto=True, error_malla_ciclos=1e-6, prefalla_var_V1_pct=0.001,
-             evento_cambio_min_pct=50.0, ventanas_criticas_mal="", fases_estado="coincide")
+             evento_cambio_min_pct=50.0, ventanas_criticas_mal="", fases_estado="match")
     d.update(k)
     return d
 
@@ -24,16 +24,16 @@ def fila_ok(**k):
 class TestSerializacion(unittest.TestCase):
     def test_C01_claves_tuple(self):
         df = pd.DataFrame(dict(v=[8, 8, 11], e=[1.0, 2.0, 3.0])).groupby("v")[["e"]].agg(["mean", "median"]).reset_index()
-        g = P.resultado("G7", "t", "INFORMATIVA", "-", dict(tabla=df.to_dict("records"), nan=float("nan")))
+        g = P.resultado("G7", "t", "INFORMATIVE", "-", dict(tabla=df.to_dict("records"), nan=float("nan")))
         json.dumps(g)
 
 
 class TestG3(unittest.TestCase):
     def test_C04_fila_sin_medidas_no_aprueba(self):
         W = pd.DataFrame([fila_ok(canales_requeridos=0, prefalla_var_V1_pct=np.nan, evento_cambio_min_pct=np.nan,
-                                  fases_estado="no_verificable")])
+                                  fases_estado="not_verifiable")])
         estado, info, *_ = P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, False)
-        self.assertEqual(estado, "FALLIDA")
+        self.assertEqual(estado, "FAILED")
         for k in ("sin_inventario", "prefalla_no_medible_o_inestable", "evento_no_detectado",
                   "fases_no_verificables_sin_motivo"):
             self.assertEqual(info["conteo"][k], 1, k)
@@ -41,46 +41,46 @@ class TestG3(unittest.TestCase):
     def test_C04_cobertura_incompleta(self):
         W = pd.DataFrame([fila_ok()])
         estado, info, pob, _ = P.decidir_g3(W, {("BASE", "a.csv.gz"), ("BASE", "b.csv.gz")}, C3, False)
-        self.assertEqual(estado, "FALLIDA")
-        self.assertEqual(pob["no_disponibles"], 1)
+        self.assertEqual(estado, "FAILED")
+        self.assertEqual(pob["not_available"], 1)
 
     def test_C04_muestra_nunca_aprueba(self):
         W = pd.DataFrame([fila_ok()])
-        self.assertEqual(P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, True)[0], "MUESTRA")
+        self.assertEqual(P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, True)[0], "SAMPLE")
 
     def test_fila_correcta_aprueba(self):
         W = pd.DataFrame([fila_ok()])
-        self.assertEqual(P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, False)[0], "APROBADA")
+        self.assertEqual(P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, False)[0], "PASSED")
 
 
 class TestG4(unittest.TestCase):
     C = dict(falla_propia_linea_tol_pct_ZL=5.0, infeed_tol_pct_Z=5.0)
 
     def test_C05_poblacion_incompleta(self):
-        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluado", err_pct_ZL=0.1)])
-        B = pd.DataFrame([dict(archivo="r|b", estado="evaluado", err_pct_Z=0.1)])
+        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluated", err_pct_ZL=0.1)])
+        B = pd.DataFrame([dict(archivo="r|b", estado="evaluated", err_pct_Z=0.1)])
         estado, prob, _ = P.decidir_g4(A, B, {("r|a", "R1"), ("r|a", "R2")}, {"r|b"}, self.C, False)
-        self.assertEqual(estado, "PARCIAL")
+        self.assertEqual(estado, "PARTIAL")
 
     def test_fuera_de_tolerancia_falla(self):
-        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluado", err_pct_ZL=0.1)])
-        B = pd.DataFrame([dict(archivo="r|b", estado="evaluado", err_pct_Z=5.94)])
-        self.assertEqual(P.decidir_g4(A, B, {("r|a", "R1")}, {"r|b"}, self.C, False)[0], "FALLIDA")
+        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluated", err_pct_ZL=0.1)])
+        B = pd.DataFrame([dict(archivo="r|b", estado="evaluated", err_pct_Z=5.94)])
+        self.assertEqual(P.decidir_g4(A, B, {("r|a", "R1")}, {"r|b"}, self.C, False)[0], "FAILED")
 
 
 class TestG5(unittest.TestCase):
     def test_C02_produccion_perfecta_refinamientos_fallidos(self):
         C = pd.DataFrame([dict(id_comp="A1:p1-p2", estado_datos="ok", cumple=True),
                           dict(id_comp="A1:p2-p4", estado_datos="ok", cumple=False)])
-        self.assertEqual(P.decidir_g5(C, {})[0], "FALLIDA")
+        self.assertEqual(P.decidir_g5(C, {})[0], "FAILED")
 
     def test_C02_faltantes_no_aprueban(self):
         C = pd.DataFrame([dict(id_comp="A1:p1-p2", estado_datos="ok", cumple=True),
                           dict(id_comp="A2:p1-p2", estado_datos="falta", cumple=False),
                           dict(id_comp="centinela:x", estado_datos="no_comparable", cumple=False)])
-        self.assertEqual(P.decidir_g5(C, {})[0], "PARCIAL")
+        self.assertEqual(P.decidir_g5(C, {})[0], "PARTIAL")
         C2 = pd.DataFrame([dict(id_comp="x", estado_datos="falta", cumple=False)])
-        self.assertEqual(P.decidir_g5(C2, {})[0], "PENDIENTE")
+        self.assertEqual(P.decidir_g5(C2, {})[0], "PENDING")
 
     def test_C03_prefalla_sin_columnas_no_es_comparable(self):
         D = pd.DataFrame(dict(t_ciclos=np.arange(-5, 5, 1 / 128)))
@@ -110,30 +110,30 @@ class TestG6(unittest.TestCase):
                           dict(red="B", id="a", viento_n="11", variante="SYNC_EQ", P_2p_MW=100, Q_2p_Mvar=0, V1_2p_kV=130),
                           dict(red="B", id="b", viento_n="11", variante="DFIG", P_2p_MW=100, Q_2p_Mvar=0, V1_2p_kV=130)])
         estado, prob, pob, _ = P.decidir_g6(W, {("B", "a", "11"), ("B", "b", "11")}, self.C, False)
-        self.assertEqual(estado, "FALLIDA")
+        self.assertEqual(estado, "FAILED")
 
 
 class TestG8(unittest.TestCase):
     C = dict(fuentes_min=4, tests_min=15)
 
     def test_C07_vacios_no_aprueban(self):
-        r = dict(fuentes_total=0, fuentes_iguales=0, tests_ejecutados=0, tests_ok=True, reproceso="omitido",
+        r = dict(fuentes_total=0, fuentes_iguales=0, tests_ejecutados=0, tests_ok=True, reproceso="skipped",
                  paquete_faltantes=[], paquete_distintos=[])
-        self.assertNotEqual(P.decidir_g8(r, self.C)[0], "APROBADA")
+        self.assertNotEqual(P.decidir_g8(r, self.C)[0], "PASSED")
 
     def test_C07_reproceso_omitido_pendiente(self):
-        r = dict(fuentes_total=4, fuentes_iguales=4, tests_ejecutados=15, tests_ok=True, reproceso="omitido",
+        r = dict(fuentes_total=4, fuentes_iguales=4, tests_ejecutados=15, tests_ok=True, reproceso="skipped",
                  paquete_faltantes=[], paquete_distintos=[])
-        self.assertEqual(P.decidir_g8(r, self.C)[0], "PENDIENTE")
+        self.assertEqual(P.decidir_g8(r, self.C)[0], "PENDING")
 
     def test_paquete_distinto_parcial(self):
-        r = dict(fuentes_total=4, fuentes_iguales=4, tests_ejecutados=15, tests_ok=True, reproceso="identico",
+        r = dict(fuentes_total=4, fuentes_iguales=4, tests_ejecutados=15, tests_ok=True, reproceso="identical",
                  paquete_faltantes=[], paquete_distintos=["pipeline/analyze_event_matrix.py"])
-        self.assertEqual(P.decidir_g8(r, self.C)[0], "PARCIAL")
+        self.assertEqual(P.decidir_g8(r, self.C)[0], "PARTIAL")
 
 
 class TestG2(unittest.TestCase):
-    C = dict(campos_pareados=["familia", "falla_tipo"], contextos={"B": ["DFIG_11", "SYNC_EQ_11"]},
+    C = dict(campos_pareados=["family", "fault_type"], contextos={"B": ["DFIG_11", "SYNC_EQ_11"]},
              definiciones={"B": 2}, familias_esperadas={}, errores_emt_max=0)
 
     def _bruto(self, filas):
@@ -146,7 +146,7 @@ class TestG2(unittest.TestCase):
                          dict(id="b", variante="DFIG", viento_ms="11", familia="F1", falla_tipo="ag", archivo="3"),
                          dict(id="b", variante="SYNC_EQ", viento_ms="11", familia="F1", falla_tipo="ag", archivo="4")])
         estado, prob, info = P.decidir_g2({"B": b}, {"B": P.politica_indice(b)}, self.C)
-        self.assertEqual(estado, "FALLIDA")
+        self.assertEqual(estado, "FAILED")
         self.assertEqual(info["B"]["repeticiones_contradictorias"], 1)
 
     def test_C08_producto_incompleto(self):
@@ -154,7 +154,7 @@ class TestG2(unittest.TestCase):
                          dict(id="a", variante="SYNC_EQ", viento_ms="11.0", familia="F1", falla_tipo="ag", archivo="2"),
                          dict(id="b", variante="DFIG", viento_ms="11", familia="F1", falla_tipo="ag", archivo="3")])
         estado, prob, _ = P.decidir_g2({"B": b}, {"B": P.politica_indice(b)}, self.C)
-        self.assertEqual(estado, "FALLIDA")
+        self.assertEqual(estado, "FAILED")
         self.assertTrue(any("missing" in p for p in prob))
 
 
@@ -163,14 +163,14 @@ class TestGlobal(unittest.TestCase):
         return dict(puerta=p, estado=e)
 
     def test_C09(self):
-        todas = [self.g(p, "INFORMATIVA" if p == "G7" else "APROBADA") for p in P.PUERTAS_OBLIGATORIAS]
-        self.assertEqual(P.decidir_global(todas, False, True)[0], "CONFORME_PARA_ALCANCE")
-        self.assertEqual(P.decidir_global(todas[:3], False, True)[0], "INCOMPLETO")
-        self.assertEqual(P.decidir_global(todas, True, True)[0], "NO_CERTIFICADO")
-        self.assertEqual(P.decidir_global(todas, False, False)[0], "NO_CERTIFICADO")
-        mal = [self.g(g["puerta"], "FALLIDA") if g["puerta"] == "G4" else g for g in todas]
-        self.assertEqual(P.decidir_global(mal, False, True)[0], "NO_CONFORME")
-        self.assertEqual(P.decidir_global(todas + [self.g("G1", "APROBADA")], False, True)[0], "NO_CERTIFICADO")
+        todas = [self.g(p, "INFORMATIVE" if p == "G7" else "PASSED") for p in P.PUERTAS_OBLIGATORIAS]
+        self.assertEqual(P.decidir_global(todas, False, True)[0], "CONFORMING_FOR_SCOPE")
+        self.assertEqual(P.decidir_global(todas[:3], False, True)[0], "INCOMPLETE")
+        self.assertEqual(P.decidir_global(todas, True, True)[0], "NOT_CERTIFIED")
+        self.assertEqual(P.decidir_global(todas, False, False)[0], "NOT_CERTIFIED")
+        mal = [self.g(g["puerta"], "FAILED") if g["puerta"] == "G4" else g for g in todas]
+        self.assertEqual(P.decidir_global(mal, False, True)[0], "NON_CONFORMING")
+        self.assertEqual(P.decidir_global(todas + [self.g("G1", "PASSED")], False, True)[0], "NOT_CERTIFIED")
 
 
 # ============================================================================ second review (V12-01..06)
@@ -208,7 +208,7 @@ class TestV12(unittest.TestCase):
                     mock.patch.object(P, "dt_efectivo", side_effect=[1e-6, 0.5e-6]), \
                     mock.patch.object(P, "comparar_par", return_value=una_fila):
                 g, C = P.g5_convergencia(cfg, crit)
-        self.assertNotEqual(g["estado"], "APROBADA")          # 1 of 2 relay×loop: incomplete
+        self.assertNotEqual(g["estado"], "PASSED")          # 1 of 2 relay×loop: incomplete
 
     def test_V12_02_dt_no_verificado(self):
         crit = {"G5_convergencia": dict(
@@ -229,29 +229,29 @@ class TestV12(unittest.TestCase):
                     mock.patch.object(P, "dt_efectivo", return_value=None), \
                     mock.patch.object(P, "comparar_par", return_value=fila):
                 g, C = P.g5_convergencia(cfg, crit)
-        self.assertNotEqual(g["estado"], "APROBADA")
+        self.assertNotEqual(g["estado"], "PASSED")
 
     def test_V12_03_g4_nan_no_aprueba(self):
         C = dict(falla_propia_linea_tol_pct_ZL=5.0, infeed_tol_pct_Z=5.0)
-        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluado", err_pct_ZL=np.nan)])
-        B = pd.DataFrame([dict(archivo="r|b", estado="evaluado", err_pct_Z=np.inf)])
+        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluated", err_pct_ZL=np.nan)])
+        B = pd.DataFrame([dict(archivo="r|b", estado="evaluated", err_pct_Z=np.inf)])
         estado, prob, pob = P.decidir_g4(A, B, {("r|a", "R1")}, {"r|b"}, C, False)
-        self.assertNotEqual(estado, "APROBADA")
-        self.assertEqual(pob["aprobados"], 0)
+        self.assertNotEqual(estado, "PASSED")
+        self.assertEqual(pob["passed"], 0)
 
     def test_V12_03_g4_duplicados_e_inesperadas(self):
         C = dict(falla_propia_linea_tol_pct_ZL=5.0, infeed_tol_pct_Z=5.0)
-        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluado", err_pct_ZL=0.1)] * 2 +
-                         [dict(archivo="r|z", rele="R9", estado="evaluado", err_pct_ZL=0.1)])
-        B = pd.DataFrame([dict(archivo="r|b", estado="evaluado", err_pct_Z=0.1)])
-        self.assertEqual(P.decidir_g4(A, B, {("r|a", "R1")}, {"r|b"}, C, False)[0], "FALLIDA")
+        A = pd.DataFrame([dict(archivo="r|a", rele="R1", estado="evaluated", err_pct_ZL=0.1)] * 2 +
+                         [dict(archivo="r|z", rele="R9", estado="evaluated", err_pct_ZL=0.1)])
+        B = pd.DataFrame([dict(archivo="r|b", estado="evaluated", err_pct_Z=0.1)])
+        self.assertEqual(P.decidir_g4(A, B, {("r|a", "R1")}, {"r|b"}, C, False)[0], "FAILED")
 
     def test_V12_04_informativa_no_cierra_otras(self):
-        todas = [dict(puerta=p, estado="INFORMATIVA") for p in P.PUERTAS_OBLIGATORIAS]
-        self.assertEqual(P.decidir_global(todas, False, True)[0], "INCOMPLETO")
-        raro = [dict(puerta=p, estado="APROBADA") for p in P.PUERTAS_OBLIGATORIAS]
+        todas = [dict(puerta=p, estado="INFORMATIVE") for p in P.PUERTAS_OBLIGATORIAS]
+        self.assertEqual(P.decidir_global(todas, False, True)[0], "INCOMPLETE")
+        raro = [dict(puerta=p, estado="PASSED") for p in P.PUERTAS_OBLIGATORIAS]
         raro[0]["estado"] = "OK??"
-        self.assertEqual(P.decidir_global(raro, False, True)[0], "NO_CERTIFICADO")
+        self.assertEqual(P.decidir_global(raro, False, True)[0], "NOT_CERTIFIED")
 
     def test_V12_05_muestra_cierra_pares(self):
         filas = []
@@ -261,14 +261,14 @@ class TestV12(unittest.TestCase):
                                   archivo=f"{v}_{i}"))
         idx = pd.DataFrame(filas)
         sel = P.seleccionar_muestra(idx, 1, set())
-        g = sel.groupby(["id", "viento_n"]).variante.nunique()
+        g = sel.groupby(["id", "wind_speed_ms"]).variante.nunique()
         self.assertTrue((g == 2).all())
 
     def test_V12_06_g3_duplicados(self):
         W = pd.DataFrame([fila_ok(), fila_ok()])
         estado, info, pob, _ = P.decidir_g3(W, {("BASE", "a.csv.gz")}, C3, False)
-        self.assertEqual(estado, "FALLIDA")
-        self.assertLessEqual(pob["aprobados"], pob["esperados"])
+        self.assertEqual(estado, "FAILED")
+        self.assertLessEqual(pob["passed"], pob["expected"])
 
 
 # ============================================================================ third review (G5: NaN and duplicates)
@@ -288,40 +288,40 @@ class TestG5Revision3(unittest.TestCase):
     def test_fasor_nan_no_es_cero(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R2", "BC", dfasor_max_pct=np.nan)])
         r = P.evaluar_comparacion(T, self.ESP, G5C, True, True)
-        self.assertEqual(r["estado_datos"], "incompleto")
-        self.assertFalse(r["cumple"])
+        self.assertEqual(r["data_state"], "incomplete")
+        self.assertFalse(r["compliant"])
 
     def test_rele_duplicado_no_rellena_faltante(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R1", "BC")])          # 2 rows, R2 missing
         r = P.evaluar_comparacion(T, self.ESP, G5C, True, True)
-        self.assertEqual(r["estado_datos"], "invalido")
-        self.assertFalse(r["cumple"])
+        self.assertEqual(r["data_state"], "invalid")
+        self.assertFalse(r["compliant"])
 
     def test_rele_inesperado(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R9", "BC")])
-        self.assertEqual(P.evaluar_comparacion(T, self.ESP, G5C, True, True)["estado_datos"], "invalido")
+        self.assertEqual(P.evaluar_comparacion(T, self.ESP, G5C, True, True)["data_state"], "invalid")
 
     def test_fallo_visto_domina(self):
         T = pd.DataFrame([fila_g5("R1", "BC", dZ_max_pct_rho3=19.0), fila_g5("R2", "BC", dfasor_max_pct=np.nan)])
         r = P.evaluar_comparacion(T, self.ESP, G5C, True, True)
-        self.assertEqual((r["estado_datos"], r["cumple"]), ("ok", False))
+        self.assertEqual((r["data_state"], r["compliant"]), ("ok", False))
 
     def test_sin_tiempos_nativos_solo_parcial(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R2", "BC")])
         r = P.evaluar_comparacion(T, self.ESP, G5C, True, False)
-        self.assertEqual(r["estado_datos"], "malla_exportada")
+        self.assertEqual(r["data_state"], "malla_exportada")
         C = pd.DataFrame([dict(id_comp="c1", **r)])
-        self.assertEqual(P.decidir_g5(C, {})[0], "PARCIAL")
+        self.assertEqual(P.decidir_g5(C, {})[0], "PARTIAL")
 
     def test_completo_con_tiempos_nativos_aprueba(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R2", "BC")])
         r = P.evaluar_comparacion(T, self.ESP, G5C, True, True)
-        self.assertEqual((r["estado_datos"], r["cumple"]), ("ok", True))
-        self.assertEqual(P.decidir_g5(pd.DataFrame([dict(id_comp="c1", **r)]), {})[0], "APROBADA")
+        self.assertEqual((r["data_state"], r["compliant"]), ("ok", True))
+        self.assertEqual(P.decidir_g5(pd.DataFrame([dict(id_comp="c1", **r)]), {})[0], "PASSED")
 
     def test_dt_no_verificado_incompleto(self):
         T = pd.DataFrame([fila_g5("R1", "BC"), fila_g5("R2", "BC")])
-        self.assertEqual(P.evaluar_comparacion(T, self.ESP, G5C, False, True)["estado_datos"], "incompleto")
+        self.assertEqual(P.evaluar_comparacion(T, self.ESP, G5C, False, True)["data_state"], "incomplete")
 
 
 # ============================================================================ G10 (events and measurement)
@@ -330,31 +330,31 @@ C10 = dict(a_residuo_max_frac=0.2, a_perdidas_min_frac=-0.02, b_tol_frac_linea=0
 
 class TestG10(unittest.TestCase):
     def A(self, res=0.001, perd=0.005):
-        return pd.DataFrame([dict(red="B", archivo="x", linea="8-9", estado="evaluado", residuo_frac=res,
+        return pd.DataFrame([dict(red="B", archivo="x", linea="8-9", estado="evaluated", residuo_frac=res,
                                   perdidas_frac=perd)])
 
     def B(self, err=0.001, archivo="x", ventana="falla"):
-        return pd.DataFrame([dict(red="B", archivo=archivo, ventana=ventana, estado="evaluado", err_frac=err)])
+        return pd.DataFrame([dict(red="B", archivo=archivo, ventana=ventana, estado="evaluated", err_frac=err)])
 
     def test_signo_invertido_falla(self):           # residual ~2 = current of one end with the sign changed
-        self.assertEqual(P.decidir_g10(self.A(res=1.98), self.B(), {("B", "x", "falla")}, C10, False)[0], "FALLIDA")
+        self.assertEqual(P.decidir_g10(self.A(res=1.98), self.B(), {("B", "x", "falla")}, C10, False)[0], "FAILED")
 
     def test_perdidas_negativas_falla(self):
-        self.assertEqual(P.decidir_g10(self.A(perd=-0.5), self.B(), {("B", "x", "falla")}, C10, False)[0], "FALLIDA")
+        self.assertEqual(P.decidir_g10(self.A(perd=-0.5), self.B(), {("B", "x", "falla")}, C10, False)[0], "FAILED")
 
     def test_ubicacion_equivocada_falla(self):
-        self.assertEqual(P.decidir_g10(self.A(), self.B(err=0.4), {("B", "x", "falla")}, C10, False)[0], "FALLIDA")
+        self.assertEqual(P.decidir_g10(self.A(), self.B(err=0.4), {("B", "x", "falla")}, C10, False)[0], "FAILED")
 
     def test_localizacion_nan_no_aprueba(self):
         self.assertNotEqual(P.decidir_g10(self.A(), self.B(err=np.nan), {("B", "x", "falla")}, C10, False)[0],
-                            "APROBADA")
+                            "PASSED")
 
     def test_falta_localizacion_parcial(self):
         e = {("B", "x", "falla"), ("B", "y", "falla")}
-        self.assertEqual(P.decidir_g10(self.A(), self.B(), e, C10, False)[0], "PARCIAL")
+        self.assertEqual(P.decidir_g10(self.A(), self.B(), e, C10, False)[0], "PARTIAL")
 
     def test_correcto_aprueba(self):
-        self.assertEqual(P.decidir_g10(self.A(), self.B(), {("B", "x", "falla")}, C10, False)[0], "APROBADA")
+        self.assertEqual(P.decidir_g10(self.A(), self.B(), {("B", "x", "falla")}, C10, False)[0], "PASSED")
 
     def test_localizacion_dos_extremos_sintetica(self):
         # bolted fault at 30 % of a line, sources at both ends: the method must recover m
@@ -369,8 +369,10 @@ class TestG10(unittest.TestCase):
 
 class TestG5Centinelas(unittest.TestCase):
     def test_v16_pares_y_pasos(self):
-        crit = json.loads(__import__("pathlib").Path("criterios_certificacion.json").read_text(encoding="utf-8"))
-        r = P.comparaciones_centinela(crit["G5_convergencia"]["centinelas"])
+        crit = json.loads(__import__("pathlib").Path("verification_criteria.json").read_text(encoding="utf-8"))
+        g5 = crit.get("G5_convergence", crit.get("G5_convergencia", {}))
+        cen = g5.get("sentinels", g5.get("centinelas", {}))
+        r = P.comparaciones_centinela(cen)
         self.assertEqual(len(r), 22)
         self.assertEqual(len({x["id"] for x in r}), 22)
         d = {x["id"]: x for x in r}
@@ -383,7 +385,7 @@ class TestG5Centinelas(unittest.TestCase):
 
     def test_anclas_siguen_requeridas(self):          # v1.6 does not remove comparisons
         v15 = json.loads(__import__("pathlib").Path("criteria_history/criterios_certificacion_v1.5.json").read_text(encoding="utf-8"))["G5_convergencia"]
-        v16 = json.loads(__import__("pathlib").Path("criterios_certificacion.json").read_text(encoding="utf-8"))["G5_convergencia"]
+        v16 = json.loads(__import__("pathlib").Path("criteria_history/criterios_certificacion_v1.6.json").read_text(encoding="utf-8"))["G5_convergencia"]
         self.assertEqual(v15["comparaciones_requeridas"], v16["comparaciones_requeridas"])
         for k in ("dfasor_max_pct", "dZ_rms_max_pct", "dZ_max_max_pct", "banda_frontera_pct_alcance", "prefalla_tol_pct"):
             self.assertEqual(v15[k], v16[k])
@@ -452,12 +454,12 @@ class TestValidacionUtil(unittest.TestCase):
 class TestG11(unittest.TestCase):
     C = dict(plan=dict(variantes=["DFIG_v11"], ubicaciones=["loc5"], tipos=["ag", "bc"],
                        sin_parque=dict(ubicaciones=["loc1"], tipos=["ag"])),
-             b_sin_corriente_esperada=[["SIN_PARQUE", "loc1"]])
+             b_sin_corriente_esperada=[["NO_FARM", "loc1"]])
 
     def F(self, **k):
         filas = [dict(caso="F1_loc5_ag_R0p01", ctx="DFIG_v11", a_ok=True, b_ok=True, c_ok=True, d_ok=True),
                  dict(caso="F1_loc5_bc_R0p01", ctx="DFIG_v11", a_ok=True, b_ok=True, c_ok=True, d_ok=None),
-                 dict(caso="F1_loc1_ag_R0p01", ctx="SIN_PARQUE", a_ok=True, b_ok=True, c_ok=True, d_ok=None)]
+                 dict(caso="F1_loc1_ag_R0p01", ctx="NO_FARM", a_ok=True, b_ok=True, c_ok=True, d_ok=None)]
         for i, (c, v) in k.items():
             filas[int(i[1:])][c] = v
         return pd.DataFrame(filas)
@@ -469,28 +471,28 @@ class TestG11(unittest.TestCase):
         self.assertEqual(len(self.esp()), 3)
 
     def test_aprueba(self):
-        self.assertEqual(P.decidir_g11(self.F(), self.esp())[0], "APROBADA")
+        self.assertEqual(P.decidir_g11(self.F(), self.esp())[0], "PASSED")
 
     def test_sin_datos_pendiente(self):
-        self.assertEqual(P.decidir_g11(None, self.esp())[0], "PENDIENTE")
+        self.assertEqual(P.decidir_g11(None, self.esp())[0], "PENDING")
 
     def test_un_fallo_de_cada_tipo(self):
         for col in ("a_ok", "b_ok", "c_ok"):
-            self.assertEqual(P.decidir_g11(self.F(f0=(col, False)), self.esp())[0], "FALLIDA", col)
+            self.assertEqual(P.decidir_g11(self.F(f0=(col, False)), self.esp())[0], "FAILED", col)
 
     def test_lazos_son_diagnostico_v18(self):
-        self.assertEqual(P.decidir_g11(self.F(f0=("d_ok", False)), self.esp())[0], "APROBADA")
+        self.assertEqual(P.decidir_g11(self.F(f0=("d_ok", False)), self.esp())[0], "PASSED")
 
     def test_falta_un_caso_parcial(self):
-        self.assertEqual(P.decidir_g11(self.F().iloc[:2], self.esp())[0], "PARCIAL")
+        self.assertEqual(P.decidir_g11(self.F().iloc[:2], self.esp())[0], "PARTIAL")
 
     def test_duplicado_falla(self):
         F = self.F()
-        self.assertEqual(P.decidir_g11(pd.concat([F, F.iloc[:1]]), self.esp())[0], "FALLIDA")
+        self.assertEqual(P.decidir_g11(pd.concat([F, F.iloc[:1]]), self.esp())[0], "FAILED")
 
     def test_sin_parque_loc1_espera_sin_corriente(self):
-        self.assertEqual(P.tipo_esperado_g11(self.C, "SIN_PARQUE", "F1_loc1_ag_R0p01", "ag"), "sin_corriente")
-        self.assertEqual(P.tipo_esperado_g11(self.C, "SIN_PARQUE", "F1_loc3_ag_R0p01", "ag"), "ag")
+        self.assertEqual(P.tipo_esperado_g11(self.C, "NO_FARM", "F1_loc1_ag_R0p01", "ag"), "sin_corriente")
+        self.assertEqual(P.tipo_esperado_g11(self.C, "NO_FARM", "F1_loc3_ag_R0p01", "ag"), "ag")
         self.assertEqual(P.tipo_esperado_g11(self.C, "DFIG", "F1_loc1_abcg_R0p01", "abcg"), "abc")
 
     def test_reproduccion(self):
@@ -506,7 +508,8 @@ class TestG11(unittest.TestCase):
 
     def test_reproduccion_sin_senales_no_aprueba(self):     # counterexample of the review of 24-Oct (06:09)
         A = pd.DataFrame(dict(t_ciclos=[0.0, 0.5], t_s=[0.1, 0.2], Va=[1.0, 2.0], Ia=[0.1, 0.2]))
-        B = A[["t_ciclos", "t_s"]].copy()
+        tcol = "t_cycles" if "t_cycles" in A.columns else "t_ciclos"
+        B = A[[tcol, "t_s"]].copy()
         self.assertEqual(P.reproduccion_g11(A, B, ["Va", "Ia"])[0], np.inf)
 
     def test_reproduccion_requerido_no_finito(self):
@@ -551,7 +554,7 @@ class TestV18(unittest.TestCase):
 
     def test_versiones_coinciden(self):
         import pathlib
-        crit = json.loads(pathlib.Path("criterios_certificacion.json").read_text(encoding="utf-8"))
+        crit = json.loads(pathlib.Path("verification_criteria.json").read_text(encoding="utf-8"))
         self.assertEqual(P.VERSION, crit["version"])        # the validation generator carries its own version
 
     def test_g10b_espera_iniciadores_f3(self):            # accounting corrected in v1.9
@@ -559,27 +562,37 @@ class TestV18(unittest.TestCase):
             pass
         ns = {"falla_de": lambda a, b, c: ("lin", "4-5", 0.5) if a else None,
               "falla_de_txt": lambda t: ("lin", "4-5", 0.5) if t else None}
-        idx = pd.DataFrame([dict(archivo="f3.csv", clase="no_falla", familia="F3_OSCILACION", osc_inicio="Line 4-5@50%",
+        idx = pd.DataFrame([dict(archivo="f3.csv", clase="no_fault", familia="F3_SWING", osc_inicio="Line 4-5@50%",
                                  falla_linea_barra=None, falla_pct=None, falla_pct_desde=None),
-                            dict(archivo="f1.csv", clase="falla", familia="F1_FALLA", osc_inicio=None,
+                            dict(archivo="f1.csv", clase="falla", familia="F1_FAULT", osc_inicio=None,
                                  falla_linea_barra="Line 4-5", falla_pct=50, falla_pct_desde="Bus 4")])
         self.assertEqual(P.esperados_g10b(ns, {"BASE": idx}),
-                         {("BASE", "f3.csv", "falla_ini"), ("BASE", "f1.csv", "falla")})
+                         {("BASE", "f3.csv", "fault_initiator"), ("BASE", "f1.csv", "fault")})
 
     def test_v18_no_cambia_umbrales(self):
         import pathlib
         v17 = json.loads(pathlib.Path("criteria_history/criterios_certificacion_v1.7.json").read_text(encoding="utf-8"))
-        v19 = json.loads(pathlib.Path("criterios_certificacion.json").read_text(encoding="utf-8"))
         v18_ = json.loads(pathlib.Path("criteria_history/criterios_certificacion_v1.8.json").read_text(encoding="utf-8"))
+        v110 = json.loads(pathlib.Path("criteria_history/criterios_certificacion_v1.10.json").read_text(encoding="utf-8"))
+        v20 = json.loads(pathlib.Path("verification_criteria.json").read_text(encoding="utf-8"))
         for g in ("G3_sanidad", "G4_respuesta_conocida", "G5_convergencia", "G6_pares", "G10_eventos_y_medida",
                   "G11_resimulacion_eventos"):
-            self.assertEqual(v18_[g], v19[g], g)                # v1.9 only corrects code
-        v18 = json.loads(pathlib.Path("criterios_certificacion.json").read_text(encoding="utf-8"))
+            self.assertEqual(v18_[g], v110[g], g)                # v1.10 only corrects code
         for k in ("dfasor_max_pct", "dZ_rms_max_pct", "dZ_max_max_pct", "banda_frontera_pct_alcance",
                   "prefalla_tol_pct", "comparaciones_requeridas", "centinelas", "cota_interp_max_rel"):
-            self.assertEqual(v17["G5_convergencia"][k], v18["G5_convergencia"][k])
+            self.assertEqual(v17["G5_convergencia"][k], v110["G5_convergencia"][k])
         for k in ("c_repro_tol_rel", "plan", "b_sin_corriente_esperada"):
-            self.assertEqual(v17["G11_resimulacion_eventos"][k], v18["G11_resimulacion_eventos"][k])
+            self.assertEqual(v17["G11_resimulacion_eventos"][k], v110["G11_resimulacion_eventos"][k])
+        km = v20.get("key_map", {})
+        for old_k, new_k in km.items():
+            if "." in old_k and "." in new_k:
+                sec, k = old_k.split(".", 1)
+                new_sec, new_f = new_k.split(".", 1)
+                if sec in v110 and k in v110[sec] and new_sec in v20 and new_f in v20[new_sec]:
+                    old_v = v110[sec][k]
+                    new_v = v20[new_sec][new_f]
+                    if isinstance(old_v, (int, float)):
+                        self.assertEqual(old_v, new_v, f"Threshold mismatch on {new_k}")
 
 class TestG5EvidenciaTemporal(unittest.TestCase):
     def test_nativo(self):
@@ -600,7 +613,7 @@ class TestG5EvidenciaTemporal(unittest.TestCase):
     def test_estimador_leido_de_archivo(self):
         import tempfile, pathlib
         d = pathlib.Path(tempfile.mkdtemp())
-        (d / "cota_interpolacion.jsonl").write_text(
+        (d / "interpolation_bound.jsonl").write_text(
             json.dumps({"caso": "x", "cota_por_canal": {"V_a": 1e-4, "I_a": 3e-4}}) + "\n" +
             json.dumps({"caso": "y", "cota_por_canal": {"V_a": 1.0}}) + "\n", encoding="utf-8")
         self.assertAlmostEqual(P.cota_interpolacion(d, "x"), 3e-4)

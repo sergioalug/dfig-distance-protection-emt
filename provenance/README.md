@@ -18,7 +18,7 @@ names) were kept. `docs/data_dictionary.md` gives the English meaning of the dat
 
 ## Deliberate code changes
 
-Two files differ from the original beyond the translation; both changes are needed to run the verification with the
+Two files differ from the original beyond the translation in v1.0; both changes are needed to run the verification with the
 English file names and do not alter any result or criterion:
 
 1. `verification/checks.py` (v1.10): gate G8 compares the sources recorded in the manifest of the integral
@@ -28,6 +28,15 @@ English file names and do not alter any result or criterion:
    originals. The package paths of the criteria were renamed accordingly (criteria v1.10, no threshold changes).
 2. `verification/generate_validation_runs.py` (v1.10): `SHA_GENERADOR` accepts both the original campaign generator
    (`generar_matriz_z3_ninebus.py`, SHA-256 `27bff7f1…`) and its English translation (`generate_event_matrix.py`).
+
+## v1.1 Data Label Standardization (27 October 2026)
+
+In release v1.1, the remaining Spanish data labels were standardized to English across the entire repository and dataset:
+- **Folders and files:** `matriz_z3_ninebus` → `campaign_base`; `matriz_z3_ninebus_red/RED_DEBIL|DESPLAZA` → `campaign_networks/WEAK_GRID|G1_DISPLACED`; `piloto_ninebus` → `reference_pilot`; `indice_matriz.csv` → `case_index.csv`; `disparos.csv` → `trips.csv`; `ventanas.csv` → `windows.csv`; `fases.csv` → `phases.csv`; `elementos.csv.gz` → `elements.csv.gz`.
+- **Columns and categorical values:** Standardized to English (`case_id`, `source_variant`, `family`, `event_class`, `file`, `NO_FARM`, `fault`, etc.).
+- **Read aliases (`pipeline/labels.py`):** The zero-dependency module `labels.py` resolves old and new formats seamlessly on read (`read_index`, `find`, `normalize`, `waveform_time_column`), while the code writes strictly the new format. Waveform records (`.csv.gz`) are preserved without rewriting to maintain their original 14-Oct SHA-256 hashes (`t_cycles` and `t_ciclos` are accepted interchangeably).
+- **Verification criteria v2.0:** All keys and values translated to English with exact numerical threshold equivalence verified against v1.10 via `key_map`. Gate statuses (`PASSED`, `FAILED`, `PARCIAL`...) and global states (`CONFORMING_FOR_SCOPE`, `INCOMPLETE`...) standardized to English.
+- **Equivalence evidence:** Phase 5 equivalency runs (`FASE5_EQUIVALENCIA.md`) verify that recomputed outputs on both formats match baseline v1.0 `IDENTICAL`.
 
 ## Other notes
 

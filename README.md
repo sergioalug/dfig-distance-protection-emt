@@ -65,13 +65,9 @@ Not in this repository (location of the public release to be defined):
 | Reference dataset of Bera *et al.* [2] | IEEE DataPort, doi [10.21227/a8wa-zw47](https://doi.org/10.21227/a8wa-zw47) |
 | Consolidated reference dataset (`etiquetas.csv`, `senales_*.npy`) | output of `reference_dataset/consolidate_reference_dataset.ipynb` |
 | Fitted PowerFactory project "Nine-bus System" | PowerFactory database |
-| Records: `matriz_z3_ninebus/`, `matriz_z3_ninebus_red/`, `piloto_ninebus/` and analysis outputs `rx_*` | next to the scripts |
+| Records: `campaign_base/` (`matriz_z3_ninebus/`), `campaign_networks/`, `reference_pilot/` and analysis outputs `relay_results_*` (`rx_*`) | next to the scripts |
 
-**Language of the data.** File names, folder names, index columns and categorical values of the records are in
-Spanish (for example `indice_matriz.csv`, `familia = F1_FALLA`, `variante = SIN_PARQUE`), because the code reads them
-by those names. [`docs/data_dictionary.md`](docs/data_dictionary.md) gives the English meaning of every column and
-value, and `tools/build_english_index.py` writes English copies of the indices (column names and values) with
-SHA-256 checksums, without modifying the originals.
+**Language of the data.** In v1.1, all data labels, folder names, files, columns and values are standardized to English (for example `case_index.csv`, `family = F1_FAULT`, `source_variant = NO_FARM`). The module `pipeline/labels.py` seamlessly supports legacy Spanish names as read aliases. [`docs/data_dictionary.md`](docs/data_dictionary.md) documents every canonical English name and its corresponding legacy alias. Waveform files (`.csv.gz`) are preserved without modification (`t_cycles` and `t_ciclos` are accepted interchangeably).
 
 ## Limitations
 

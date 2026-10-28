@@ -34,3 +34,4 @@ Script names in English and the original names (as they appear in some log files
 | `compare_pilot_with_reference.py` | `comparar_matriz_bera.py` |
 | `reference_relay.py` | `rx_piloto_ninebus.py` |
 | `analyze_event_matrix.py` | `analizar_matriz_z3_ninebus.py` |
+| `labels.py` | *(new in v1.1)* data label standardization and backward-compatible alias resolution |

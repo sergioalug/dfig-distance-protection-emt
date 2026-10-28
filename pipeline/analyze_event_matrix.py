@@ -4,7 +4,7 @@ analyze_event_matrix.py      (standard Python: numpy, pandas ; scipy and matplot
 
 Evaluates the matrix of generate_event_matrix.py with CONVENTIONAL distance relays at both
 ends of the 7 lines (14 relays), with zone timers and power-swing blocking (PSB).
-Does NOT use PowerFactory: reads the CSV.gz files and writes everything to rx_matriz_z3\\.
+Does NOT use PowerFactory: reads the CSV.gz files and writes everything to relay_results_base\\.
 
 RELAYS (same processing as reference_relay.py, from which zones and loops are imported)
   DR2'9 (the one of Ber23), R9-2' | R4-9, R9C-4 | R8-9, R9-8 | R4-5, R5-4 | R5-6, R6-5 | R6-7, R7-6 |
@@ -35,42 +35,74 @@ WHAT IS REPORTED
   C. FAULTS: zone reached against the GEOMETRIC zone (impedance of the forward path, without
      infeed or Rf) -> OK / underreach / overreach / does not see, by relay and variant.
   D. ZONE 3 BACKUP (F2 and F7, sustained fault 1.2 s): Z3 trip when the fault is only
-     in the geometric Z3 of the relay, DFIG vs SYNC_EQ vs SIN_PARQUE (effect of the farm infeed).
+     in the geometric Z3 of the relay, DFIG vs SYNC_EQ vs NO_FARM (effect of the farm infeed).
   E. PSB: detection in swings (F3) and faults during a swing (F4) that get blocked.
   F. UNPREDICTABILITY of the trajectories (6-Oct): rotation of the impedance, relative length of the trajectory,
      trajectories that enter and leave a zone, spread across wind speeds for the same fault (DFIG vs SYNC_EQ) and
-     speed of the swing inside the PSB blinder. New columns in ventanas.csv (run with "todo").
+     speed of the swing inside the PSB blinder. New columns in windows.csv (run with "todo").
 
-OUTPUTS (rx_matriz_z3\\ next to the script ; with "prueba": rx_matriz_z3\\_prueba\\)
-  disparos.csv (case x relay) ; ventanas.csv (case x relay x window) ; fases.csv ;
+OUTPUTS (relay_results_base\\ next to the script ; with "prueba": relay_results_base\\_test\\)
+  trips.csv (case x relay) ; windows.csv (case x relay x window) ; phases.csv ;
   analyze_event_matrix.txt ; fig_osc_<id>.png (swing trajectories)
   INCREMENTAL: a case already evaluated (same file and same date) is not recomputed; "todo" redoes everything.
 
 HOW TO RUN
   python analyze_event_matrix.py            (main matrix; it can run while
                                              the matrix is being generated: evaluates what exists)
-  python analyze_event_matrix.py prueba     (_prueba folder)
+  python analyze_event_matrix.py prueba     (_test folder)
   python analyze_event_matrix.py todo       (redo everything)
 """
 import os, io, sys, math, time, heapq, re
 import numpy as np
 import pandas as pd
+import labels
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a.lower() for a in sys.argv[1:]]
-PRUEBA = "prueba" in ARGS
-CARP = os.path.join(AQUI, "matriz_z3_ninebus", "_prueba" if PRUEBA else "")
-SAL = os.path.join(AQUI, "rx_matriz_z3", "_prueba" if PRUEBA else "")
-# 13-Oct: another case folder with  carpeta=<path relative to this script>  (e.g. the network variants:
-#   python analyze_event_matrix.py todo carpeta=matriz_z3_ninebus_red\RED_DEBIL)
-#   -> output in rx_<that path> (rx_matriz_z3_ninebus_red\RED_DEBIL); does not touch rx_matriz_z3\
+PRUEBA = "prueba" in ARGS or "test" in ARGS
+TODO = "todo" in ARGS or "all" in ARGS
+
+_test_folder = "_test" if PRUEBA else ""
+_base_cand = labels.find(AQUI, "campaign_base", "matriz_z3_ninebus")
+CARP = os.path.join(str(_base_cand), _test_folder) if _test_folder else str(_base_cand)
+SAL = os.path.join(AQUI, "relay_results_base", _test_folder)
+
+# 13-Oct: another case folder with  folder=<path relative to this script> or carpeta=...
+#   python analyze_event_matrix.py all folder=campaign_networks\WEAK_GRID
 for _a in sys.argv[1:]:
-    if _a.lower().startswith("carpeta="):
+    if _a.lower().startswith("folder=") or _a.lower().startswith("carpeta="):
         _rel = _a.split("=", 1)[1].strip().strip('"').rstrip("\\/")
-        CARP = os.path.join(AQUI, _rel)
-        SAL = os.path.join(AQUI, "rx_" + _rel)
-        if not os.path.isfile(os.path.join(CARP, "indice_matriz.csv")):
-            sys.exit("there is no indice_matriz.csv in %s" % CARP)
+        if os.path.isabs(_rel):
+            CARP = _rel
+        else:
+            CARP = os.path.join(AQUI, _rel)
+            if not os.path.isdir(CARP):
+                _rel_alias = labels.translate_path(_rel)
+                if os.path.isdir(os.path.join(AQUI, _rel_alias)):
+                    CARP = os.path.join(AQUI, _rel_alias)
+                else:
+                    _rel_es = labels.translate_path(_rel, target="es")
+                    if os.path.isdir(os.path.join(AQUI, _rel_es)):
+                        CARP = os.path.join(AQUI, _rel_es)
+        _norm_parts = labels.translate_path(_rel).replace("\\", "/").split("/")
+        _subpath = None
+        for i, part in enumerate(_norm_parts):
+            if part in ("campaign_networks", "campaign_base", "reference_pilot"):
+                _subpath = "/".join(_norm_parts[i:])
+                break
+        if _subpath:
+            if _subpath.startswith("campaign_networks"):
+                SAL = os.path.join(AQUI, _subpath.replace("campaign_networks", "relay_results_networks", 1))
+            elif _subpath.startswith("campaign_base"):
+                SAL = os.path.join(AQUI, _subpath.replace("campaign_base", "relay_results_base", 1))
+            elif _subpath.startswith("reference_pilot"):
+                SAL = os.path.join(AQUI, _subpath.replace("reference_pilot", "relay_results_pilot", 1))
+            else:
+                SAL = os.path.join(AQUI, "relay_results_" + _subpath)
+        else:
+            SAL = os.path.join(AQUI, "rx_" + _rel)
+        if not os.path.isfile(str(labels.find(CARP, "case_index.csv", "indice_matriz.csv"))):
+            sys.exit("there is no case_index.csv in %s" % CARP)
 FUENTE_RX = os.path.join(AQUI, "reference_relay.py")
 
 # ----------------------------------------------------------------------------- settings
@@ -199,6 +231,9 @@ def zona_geom(rele, falla):
     return 0
 
 
+geometric_zone = zona_geom
+
+
 def falla_de(linea_barra, pct, desde):
     """index labels -> fault descriptor for z_camino"""
     if not isinstance(linea_barra, str) or not linea_barra.strip():
@@ -304,29 +339,35 @@ def bloqueo_psb(z1, rele, dt_muestras):
 
 def ventanas_de(r, t_fin):
     """[(name, t_start cycles, t_end cycles, loops or None (= the 6), memory t or None, fault)]"""
-    fam = r["familia"]
+    fam = r.get("family", r.get("familia"))
     T = 1.0 / F
     G = GUARDA_CICLOS
-    dur = float(r["falla_dur_s"]) / T if pd.notna(r.get("falla_dur_s")) and str(r.get("falla_dur_s")) != "" else None
-    fl = falla_de(r.get("falla_linea_barra"), r.get("falla_pct"), r.get("falla_pct_desde"))
-    tipo = r.get("falla_tipo")
+    dur_raw = r.get("fault_duration_s", r.get("falla_dur_s"))
+    dur = float(dur_raw) / T if pd.notna(dur_raw) and str(dur_raw) != "" else None
+    fl = falla_de(r.get("fault_element", r.get("falla_linea_barra")),
+                  r.get("fault_position_pct", r.get("falla_pct")),
+                  r.get("fault_position_measured_from", r.get("falla_pct_desde")))
+    tipo = r.get("fault_type", r.get("falla_tipo"))
     tf2 = None
-    if pd.notna(r.get("t_falla2_s")) and str(r.get("t_falla2_s")) != "":
-        tf2 = (float(r["t_falla2_s"]) - float(r["t_evento_s"])) / T
-    if fam in ("F1_FALLA", "F2_Z3_SOSTENIDA"):
-        return [("falla", 0.0, dur, LAZOS[tipo], 0.0, fl), ("post", dur + G, t_fin, None, None, None)]
-    if fam in ("F3_OSCILACION", "F4_FALLA_EN_OSC"):
-        dosc = float(r["osc_despeje_ciclos"])
-        fi = falla_de_txt(r.get("osc_inicio"))
-        v = [("falla_ini", 0.0, dosc, LAZOS["abcg"], 0.0, fi)]
-        if fam == "F3_OSCILACION":
-            return v + [("osc", dosc + G, t_fin, None, None, None)]
-        return v + [("osc", dosc + G, tf2, None, None, None), ("falla", tf2, tf2 + dur, LAZOS[tipo], tf2, fl),
+    t2_raw = r.get("t_second_event_s", r.get("t_falla2_s"))
+    t1_raw = r.get("t_event_s", r.get("t_evento_s"))
+    if pd.notna(t2_raw) and str(t2_raw) != "":
+        tf2 = (float(t2_raw) - float(t1_raw)) / T
+    if fam in ("F1_FAULT", "F1_FALLA", "F2_SUSTAINED_ZONE3_FAULT", "F2_Z3_SOSTENIDA"):
+        return [("fault", 0.0, dur, LAZOS[tipo], 0.0, fl), ("post", dur + G, t_fin, None, None, None)]
+    if fam in ("F3_SWING", "F3_OSCILACION", "F4_FAULT_DURING_SWING", "F4_FALLA_EN_OSC"):
+        dosc = float(r.get("swing_initiator_clearing_cycles", r.get("osc_tciclos")))
+        fi = falla_de_txt(r.get("swing_initiator_location", r.get("osc_ubic")))
+        v = [("fault_initiator", 0.0, dosc, LAZOS["abcg"], 0.0, fi)]
+        if fam in ("F3_SWING", "F3_OSCILACION"):
+            return v + [("swing", dosc + G, t_fin, None, None, None)]
+        return v + [("swing", dosc + G, tf2, None, None, None), ("fault", tf2, tf2 + dur, LAZOS[tipo], tf2, fl),
                     ("post", tf2 + dur + G, t_fin, None, None, None)]
-    if fam == "F7_FALLA_EN_ESTRES":
-        return [("estres", 0.0, tf2, None, None, None), ("falla", tf2, tf2 + dur, LAZOS[tipo], tf2, fl),
-                ("post", tf2 + dur + G, t_fin, None, None, None)]
-    return [("estres", 0.0, t_fin, None, None, None)]
+    if fam in ("F7_FAULT_DURING_STRESS", "F7_FALLA_EN_ESTRES"):
+        t_est = tf2 if tf2 is not None else float(r.get("stress_duration_cycles", 15.0))
+        return [("stress", 0.0, t_est, None, None, None), ("fault", t_est, t_est + dur, LAZOS[tipo], t_est, fl),
+                ("post", t_est + dur + G, t_fin, None, None, None)]
+    return [("stress", 0.0, t_fin, None, None, None)]
 
 
 def lazos_rele(D, n_ciclo, rele, cache):
@@ -362,9 +403,9 @@ def impredecibilidad(rele, nv, ta, tb, t_rel, z, z1, usa, ade, lazos):
                      wind speeds, computed in the report)
     Swing windows: vel_osc_ohm_s = median of |dZ1/dt| while Z1 is inside the outer PSB blinder
     (speed at which the swing crosses the zone region; Bah23)"""
-    out = {"giro_deg": np.nan, "recorrido_rel": np.nan, "cambios_zona": np.nan, "zR_med": np.nan, "zX_med": np.nan,
-           "vel_osc_ohm_s": np.nan}
-    if nv in ("falla", "falla_ini") and lazos:
+    out = {"rotation_deg": np.nan, "relative_travel": np.nan, "zone_changes": np.nan, "z_r_med": np.nan, "z_x_med": np.nan,
+           "swing_speed_ohm_s": np.nan}
+    if nv in ("fault", "fault_initiator", "falla", "falla_ini") and lazos:
         m6 = (t_rel >= ta + 1.0) & (t_rel < min(tb, ta + 6.0))
         if m6.sum() < 4:
             return out
@@ -385,36 +426,37 @@ def impredecibilidad(rele, nv, ta, tb, t_rel, z, z1, usa, ade, lazos):
                 dk = dentro(POLY[rele][k], zsafe) & fin & ade[e]
                 zi = np.where(dk, np.minimum(zi, k), zi)
         seq = zi[m6]
-        out.update({"giro_deg": round(giro, 1), "recorrido_rel": round(rec, 2),
-                    "cambios_zona": int((np.diff(seq) != 0).sum()) + (1 if seq[0] != 4 else 0)})
+        out.update({"rotation_deg": round(giro, 1), "relative_travel": round(rec, 2),
+                    "zone_changes": int((np.diff(seq) != 0).sum()) + (1 if seq[0] != 4 else 0)})
         m25 = (t_rel >= ta + 2.0) & (t_rel < min(tb, ta + 5.0))
         zr = z[lazos[0]][m25]
         zr = zr[np.isfinite(zr)]
         if len(zr):
-            out["zR_med"] = round(float(np.median(zr.real)), 2)
-            out["zX_med"] = round(float(np.median(zr.imag)), 2)
-    elif nv == "osc":
+            out["z_r_med"] = round(float(np.median(zr.real)), 2)
+            out["z_x_med"] = round(float(np.median(zr.imag)), 2)
+    elif nv in ("swing", "osc"):
         w = (t_rel >= ta) & (t_rel < tb) & np.isfinite(z1)
         if w.sum() > 3:
             ext = dentro(POLY_EXT[rele], np.where(np.isfinite(z1), z1, 1e9 + 0j)) & w
             d = np.abs(np.diff(z1)) * F * N_RELE
             sel = ext[1:] & ext[:-1] & np.isfinite(d)
             if sel.sum() > 3:
-                out["vel_osc_ohm_s"] = round(float(np.median(d[sel])), 1)
+                out["swing_speed_ohm_s"] = round(float(np.median(d[sel])), 1)
     return out
 
 
 def evaluar_caso(r, D):
-    n_ciclo = int(r["n_ciclo"])
+    n_ciclo = int(r["samples_per_cycle"] if "samples_per_cycle" in r and pd.notna(r["samples_per_cycle"]) and str(r["samples_per_cycle"]) != "" else r.get("n_ciclo", 32))
     dec = n_ciclo // N_RELE
-    t_rel = D["t_ciclos"].values[::dec]
+    tcol = labels.waveform_time_column(D)
+    t_rel = D[tcol].values[::dec]
     t_fin = float(t_rel[-1]) + 1e-9
     vent = ventanas_de(r, t_fin)
     dt_psb = int(round(PSB_DT_CICLOS * N_RELE))
     filas_d, filas_v, tray = [], [], {}
     cache = {}
     for rele in RELES2:
-        if r.get("variante") == "SIN_PARQUE" and rele in SIN_REL_SIN_PARQUE:
+        if (r.get("source_variant") == "NO_FARM" or r.get("variante") == "SIN_PARQUE") and rele in SIN_REL_SIN_PARQUE:
             continue
         z, z1, lz, ang = lazos_rele(D, n_ciclo, rele, cache)
         dentro_k = {k: np.zeros(len(t_rel), dtype=bool) for k in (1, 2, 3)}
@@ -453,12 +495,12 @@ def evaluar_caso(r, D):
                                 mejor = (k, e, te)
                 dentro_k[k] |= acc
                 tmax[k] = max_corrida(acc) / (F * N_RELE)
-            zg = zona_geom(rele, fl) if nv in ("falla", "falla_ini") else np.nan
+            zg = zona_geom(rele, fl) if nv in ("fault", "fault_initiator", "falla", "falla_ini") else np.nan
             imp = impredecibilidad(rele, nv, ta, tb, t_rel, z, z1, usa, ade, lazos)
-            fila_v = {"ventana": nv, "t_ini_ms": round(ta * 1000 / F, 1), "t_fin_ms": round(tb * 1000 / F, 1),
-                      "zona_arranque": mejor[0], "lazo": mejor[1],
-                      "t_arranque_ms": round(mejor[2], 1) if mejor[0] else "",
-                      "t_max_Z2_s": round(tmax[2], 3), "t_max_Z3_s": round(tmax[3], 3), "zona_geom": zg}
+            fila_v = {"window": nv, "t_start_ms": round(ta * 1000 / F, 1), "t_end_ms": round(tb * 1000 / F, 1),
+                      "pickup_zone": mejor[0], "loop": mejor[1],
+                      "t_pickup_ms": round(mejor[2], 1) if mejor[0] else "",
+                      "t_max_z2_s": round(tmax[2], 3), "t_max_z3_s": round(tmax[3], 3), "geometric_zone": zg}
             fila_v.update(imp)
             info_v.append(fila_v)
         blq, transito, detecta = bloqueo_psb(z1, rele, dt_psb)
@@ -476,14 +518,14 @@ def evaluar_caso(r, D):
                 vn = next((v[0] for v in vent if v[1] is not None and v[2] is not None and v[1] <= best[1] < v[2]), "")
                 res[psb] = (best[0], round(best[1] * 1000 / F, 1), vn)
         fin = np.isfinite(z1) & (t_rel >= 0)
-        filas_d.append({"rele": rele, "zona_disparo": res[False][0], "t_disparo_ms": res[False][1],
-                        "ventana_disparo": res[False][2], "zona_disparo_psb": res[True][0],
-                        "t_disparo_psb_ms": res[True][1], "ventana_disparo_psb": res[True][2],
-                        "psb_detecta": int(detecta), "psb_transito_max_ms": round(transito, 1) if not np.isnan(transito) else "",
-                        "psb_bloqueo_ms": round(blq.sum() * 1000.0 / (F * N_RELE), 1),
-                        "min_absZ1_ohm": round(float(np.nanmin(np.abs(z1[fin]))), 2) if fin.any() else ""})
+        filas_d.append({"relay": rele, "trip_zone": res[False][0], "t_trip_ms": res[False][1],
+                        "trip_window": res[False][2], "trip_zone_psb": res[True][0],
+                        "t_trip_psb_ms": res[True][1], "trip_window_psb": res[True][2],
+                        "psb_detected": int(detecta), "psb_transit_max_ms": round(transito, 1) if not np.isnan(transito) else "",
+                        "psb_block_ms": round(blq.sum() * 1000.0 / (F * N_RELE), 1),
+                        "min_abs_z1_ohm": round(float(np.nanmin(np.abs(z1[fin]))), 2) if fin.any() else ""})
         for iv in info_v:
-            iv["rele"] = rele
+            iv["relay"] = rele
             filas_v.append(iv)
         tray[rele] = (t_rel, z1)
     return filas_d, filas_v, tray
@@ -514,7 +556,7 @@ def estabilidad_de(D, excluir=None):
             n = max(1, int(0.2 * len(v) / max(1e-9, (D["t_s"].values[-1] - D["t_s"].values[0]))) if "t_s" in D.columns else 1)
             if len(v) and np.max(np.abs(v[-n:] - 1.0)) > 0.05:
                 embala = True
-    return ("inestable" if (dmax > 180.0 or embala) else "estable"), round(dmax, 1)
+    return ("unstable" if (dmax > 180.0 or embala) else "stable"), round(dmax, 1)
 
 
 # ----------------------------------------------------------------------------- phase verification
@@ -522,23 +564,23 @@ V_BARRA = {"2'": "V2p", "4": "V4", "5": "V5", "6": "V6", "7": "V7", "8": "V8", "
 
 
 def fases_medidas(r, D):
-    fl = falla_de(r.get("falla_linea_barra"), r.get("falla_pct"), r.get("falla_pct_desde"))
+    fl = falla_de(r.get("fault_element"), r.get("fault_position_pct"), r.get("fault_position_measured_from"))
     if fl is None:
-        return None, "sin ubicacion"
-    n_ciclo = int(r["n_ciclo"])
-    t_rel = D["t_ciclos"].values[::n_ciclo // N_RELE]
+        return None, "no location"
+    n_ciclo = int(r["samples_per_cycle"])
+    t_rel = D[labels.waveform_time_column(D)].values[::n_ciclo // N_RELE]
     t_f = 0.0
-    if r["familia"] in ("F4_FALLA_EN_OSC", "F7_FALLA_EN_ESTRES"):
-        t_f = (float(r["t_falla2_s"]) - float(r["t_evento_s"])) * F
+    if r["family"] in ("F4_FAULT_DURING_SWING", "F7_FAULT_DURING_STRESS"):
+        t_f = (float(r["t_second_event_s"]) - float(r["t_event_s"])) * F
     if fl[0] == "lin":
         ia, ib = TOPO[fl[1]][4], TOPO[fl[1]][5]
         X = {f: fasor(D["%s_%s" % (ia, f)].values + D["%s_%s" % (ib, f)].values, n_ciclo) for f in "abc"}
-        metodo, umbral = "I falla (suma de extremos)", 0.4
+        metodo, umbral = "fault current (sum of ends)", 0.4
     elif fl[1] in V_BARRA:
         X = {f: fasor(D["%s_%s" % (V_BARRA[fl[1]], f)].values, n_ciclo) for f in "abc"}
-        metodo = "|V| en la barra"
+        metodo = "|V| at the bus"
     else:
-        return None, "barra sin medida (detras de T WF)"
+        return None, "bus without measurement (behind T WF)"
     k0 = int(np.argmin(np.abs(t_rel - (t_f - 1.0))))
     k1 = int(np.argmin(np.abs(t_rel - (t_f + 3.0))))
     if fl[0] == "lin":
@@ -547,7 +589,7 @@ def fases_medidas(r, D):
         dX = {f: X[f][k1] - X[f][k0] for f in "abc"}
         mx = max(abs(v) for v in dX.values())
         if not np.isfinite(mx) or mx <= 0:
-            return None, "sin senal"
+            return None, "no signal"
         fs = "".join(f for f in "abc" if abs(dX[f]) >= 0.4 * mx)
         tierra = abs(dX["a"] + dX["b"] + dX["c"]) >= 0.1 * mx
     else:
@@ -555,7 +597,7 @@ def fases_medidas(r, D):
         # (the 1st version used the change of the phasor and marked healthy phases that only change angle)
         v1p = abs(X["a"][k0] + A * X["b"][k0] + A * A * X["c"][k0]) / 3
         if not np.isfinite(v1p) or v1p <= 0:
-            return None, "sin senal"
+            return None, "no signal"
         fs = set(f for f in "abc" if abs(X[f][k1]) < 0.6 * abs(X[f][k0]))
         for f, g in (("a", "b"), ("b", "c"), ("c", "a")):        # phase-to-phase fault: the line-to-line voltage collapses
             if abs(X[f][k1] - X[g][k1]) < 0.4 * abs(X[f][k0] - X[g][k0]):   # even if |V| of one phase stays > 0.6
@@ -580,15 +622,39 @@ def P(s=""):
     _f.write(s + "\n")
 
 
-F_IDX = os.path.join(CARP, "indice_matriz.csv")
-if not os.path.isfile(F_IDX):
+F_IDX = labels.find(CARP, "case_index.csv", "indice_matriz.csv")
+if not os.path.isfile(str(F_IDX)):
     raise SystemExit("%s not found" % F_IDX)
-idx = pd.read_csv(F_IDX, dtype=str, keep_default_na=False)
+idx = labels.read_index(CARP)
 if not PRUEBA:
-    idx = idx[idx.perfil != "PRUEBA"]
-idx = idx.drop_duplicates("archivo", keep="last").reset_index(drop=True)
-for c in ("n_ciclo",):
-    idx[c] = pd.to_numeric(idx[c], errors="coerce")
+    prof_col = "profile" if "profile" in idx.columns else ("perfil" if "perfil" in idx.columns else None)
+    if prof_col:
+        idx = idx[idx[prof_col] != "TEST"]
+fcol = "file" if "file" in idx.columns else "archivo"
+idx = idx.drop_duplicates(fcol, keep="last").reset_index(drop=True)
+for c in ("samples_per_cycle", "n_ciclo"):
+    if c in idx.columns:
+        idx[c] = pd.to_numeric(idx[c], errors="coerce")
+
+for old_k, new_k in [("archivo", "file"), ("id", "case_id"), ("familia", "family"), ("clase", "event_class"),
+                     ("variante", "source_variant"), ("viento_ms", "wind_speed_ms"), ("perfil", "profile"),
+                     ("n_ciclo", "samples_per_cycle"), ("falla_dur_s", "fault_duration_s"),
+                     ("falla_tipo", "fault_type"), ("falla_ubic", "fault_location"),
+                     ("falla_linea_barra", "fault_element"), ("falla_pct", "fault_position_pct"),
+                     ("falla_pct_desde", "fault_position_measured_from"),
+                     ("falla_rf_ohm", "fault_resistance_ohm"), ("region_DR29", "region_wrt_DR2p9"),
+                     ("osc_tciclos", "swing_initiator_clearing_cycles"),
+                     ("osc_ubic", "swing_initiator_location"), ("osc_modo", "swing_initiator_clearing_mode"),
+                     ("osc_estado", "stability_state"),
+                     ("t_falla2_s", "t_second_event_s"), ("t_evento_s", "t_event_s"),
+                     ("cargas", "loads"), ("p_cargas", "load_p_factor"), ("q_cargas", "load_q_factor"),
+                     ("lin_fuera", "line_out_of_service"), ("contingencia", "contingency"),
+                     ("estres", "stress")]:
+    if new_k in idx.columns and old_k not in idx.columns:
+        idx[old_k] = idx[new_k]
+    elif old_k in idx.columns and new_k not in idx.columns:
+        idx[new_k] = idx[old_k]
+
 P("ANALYSIS OF THE Z3 / SWING MATRIX (%s) ; %s ; %d cases in the index"
   % (time.strftime("%Y-%m-%d %H:%M"), CARP, len(idx)))
 P("  relays: %s" % ", ".join(RELES2))
@@ -598,50 +664,63 @@ for r_, (v_, i_, ln_, ady_, x_, y_) in RELES2.items():
     P("    %-6s V %-4s I %-7s line %-5s adjacent %-5s | X reach Z1 %5.1f Z2 %5.1f Z3 %6.1f prim. ohm"
       % (r_, v_, i_, ln_, ady_, POLY[r_][1][1:3, 1].max(), POLY[r_][2][1:3, 1].max(), POLY[r_][3][1:3, 1].max()))
 
-F_D, F_V, F_F = (os.path.join(SAL, n) for n in ("disparos.csv", "ventanas.csv", "fases.csv"))
+F_D, F_V, F_F = (os.path.join(SAL, n) for n in ("trips.csv", "windows.csv", "phases.csv"))
 viejos = {"d": None, "v": None, "f": None}
 hechos = set()
-if "todo" not in ARGS and all(os.path.isfile(x) for x in (F_D, F_V, F_F)):
-    viejos = {"d": pd.read_csv(F_D, dtype={"id": str}), "v": pd.read_csv(F_V, dtype={"id": str}),
-              "f": pd.read_csv(F_F, dtype={"id": str})}
-    hechos = set(zip(viejos["d"].archivo, viejos["d"].mtime))
-META = ["id", "variante", "viento_ms", "familia", "clase", "falla_ubic", "falla_tipo", "falla_rf_ohm", "region_DR29",
-        "osc_inicio", "osc_despeje_ciclos", "osc_modo", "osc_estado", "cargas", "fac_p", "fac_q", "linea_fuera",
-        "contingencia", "estres"]
+cand_d = labels.find(SAL, "trips.csv", "disparos.csv")
+cand_v = labels.find(SAL, "windows.csv", "ventanas.csv")
+cand_f = labels.find(SAL, "phases.csv", "fases.csv")
+if not TODO and all(os.path.isfile(str(x)) for x in (cand_d, cand_v, cand_f)):
+    viejos = {"d": labels.normalize(pd.read_csv(cand_d, dtype=str)),
+              "v": labels.normalize(pd.read_csv(cand_v, dtype=str)),
+              "f": labels.normalize(pd.read_csv(cand_f, dtype=str))}
+    hechos = set(zip(viejos["d"].file, pd.to_numeric(viejos["d"].mtime, errors="coerce").fillna(0).astype(int)))
+
+META = ["case_id", "source_variant", "wind_speed_ms", "family", "event_class", "fault_location", "fault_type", "fault_resistance_ohm", "region_wrt_DR2p9",
+        "swing_initiator_location", "swing_initiator_clearing_cycles", "swing_initiator_clearing_mode", "stability_state", "loads", "load_p_factor", "load_q_factor", "line_out_of_service",
+        "contingency", "stress"]
 nuevos_d, nuevos_v, nuevos_f, trays = [], [], [], {}
 t0 = time.time()
 n_new = 0
 for n, r in idx.iterrows():
-    ruta = os.path.join(CARP, *str(r["archivo"]).replace("/", "\\").split("\\"))
+    f_rel = str(r["file"]).replace("/", "\\")
+    ruta = os.path.join(CARP, *f_rel.split("\\"))
     if not os.path.isfile(ruta):
-        continue
+        f_rel_es = labels.translate_path(f_rel, target="es")
+        ruta_es = os.path.join(CARP, *f_rel_es.split("\\"))
+        if os.path.isfile(ruta_es):
+            ruta = ruta_es
+        else:
+            continue
     mt = int(os.path.getmtime(ruta))
-    if (r["archivo"], mt) in hechos and r["id"] not in FIG_IDS:
+    cid = r["case_id"]
+    if (r["file"], mt) in hechos and cid not in FIG_IDS:
         continue
     try:
         D = pd.read_csv(ruta)
         fd, fv, tray = evaluar_caso(r, D)
     except Exception as exc:
-        P("  !! %s: %s" % (r["archivo"], exc))
+        P("  !! %s: %s" % (r["file"], exc))
         continue
-    if r["id"] in FIG_IDS:
-        trays[(r["id"], r["variante"], r["viento_ms"], r.get("osc_estado", ""), float(r["osc_despeje_ciclos"] or 0))] = tray
-    if (r["archivo"], mt) in hechos:
+    if cid in FIG_IDS:
+        trays[(cid, r["source_variant"], r["wind_speed_ms"], r.get("stability_state", ""), float(r.get("swing_initiator_clearing_cycles") or 0))] = tray
+    if (r["file"], mt) in hechos:
         continue
     base = {k: r.get(k, "") for k in META}
-    _cont = str(r.get("contingencia", "") or "")
-    est_c, dang_c = estabilidad_de(D, _cont.split()[-1] if _cont.startswith("gen") else None)
-    base.update({"archivo": r["archivo"], "mtime": mt, "estab_calc": est_c, "dang_max_calc": dang_c})
+    _cont = str(r.get("contingency", "") or "")
+    est_c, dang_c = estabilidad_de(D, _cont.split()[-1] if (_cont.startswith("generator ") or _cont.startswith("gen ")) else None)
+    base.update({"file": r["file"], "mtime": mt, "stability_calc": est_c, "dang_max_calc": dang_c})
     for x in fd:
         x.update(base)
     for x in fv:
         x.update(base)
     nuevos_d += fd
     nuevos_v += fv
-    if r["clase"] == "falla":
+    if r["event_class"] in ("fault", "falla"):
         fm, met = fases_medidas(r, D)
-        nuevos_f.append(dict(base, etiqueta=r["falla_tipo"], fases_medidas=fm or "", metodo=met,
-                             coincide=("" if fm is None else int(normal(fm) == normal(r["falla_tipo"])))))
+        f_tipo = r.get("fault_type", "")
+        nuevos_f.append(dict(base, label=f_tipo, measured_phases=fm or "", method=met,
+                             match=("" if fm is None else int(normal(fm) == normal(f_tipo)))))
     n_new += 1
     if n_new % 50 == 0:
         print("  %d new cases evaluated (%.0f s)..." % (n_new, time.time() - t0))
@@ -653,20 +732,23 @@ def juntar(viejo, nuevo):
         return nv
     if not len(nv):
         return viejo
-    viejo = viejo[~viejo.archivo.isin(set(nv.archivo))]
+    viejo = viejo[~viejo.file.isin(set(nv.file))]
     return pd.concat([viejo, nv], ignore_index=True)
 
 
 Dd, Dv, Df = juntar(viejos["d"], nuevos_d), juntar(viejos["v"], nuevos_v), juntar(viejos["f"], nuevos_f)
-vivos = set(idx.archivo)
-Dd, Dv = Dd[Dd.archivo.isin(vivos)], Dv[Dv.archivo.isin(vivos)]
-if len(Df):
-    Df = Df[Df.archivo.isin(vivos)]
+vivos = set(idx.file)
+if "file" in Dd.columns:
+    Dd = Dd[Dd.file.isin(vivos)]
+if "file" in Dv.columns:
+    Dv = Dv[Dv.file.isin(vivos)]
+if len(Df) and "file" in Df.columns:
+    Df = Df[Df.file.isin(vivos)]
 Dd.to_csv(F_D, index=False)
 Dv.to_csv(F_V, index=False)
 Df.to_csv(F_F, index=False)
 P("  evaluated now: %d cases (%.0f s) ; in total: %d cases x %d relays"
-  % (n_new, time.time() - t0, Dd.archivo.nunique() if len(Dd) else 0, len(RELES2)))
+  % (n_new, time.time() - t0, Dd.file.nunique() if len(Dd) else 0, len(RELES2)))
 if not len(Dd):
     raise SystemExit("nothing to analyze")
 
@@ -678,8 +760,34 @@ def ctx_de(var, v):
         return str(var)
 
 
-Dd["ctx"] = [ctx_de(a, b) for a, b in zip(Dd.variante, Dd.viento_ms)]
-Dv["ctx"] = [ctx_de(a, b) for a, b in zip(Dv.variante, Dv.viento_ms)]
+for df_obj in (Dd, Dv, Df):
+    if df_obj is not None and len(df_obj):
+        for o_k, n_k in [("archivo", "file"), ("id", "case_id"), ("familia", "family"), ("clase", "event_class"),
+                         ("variante", "source_variant"), ("viento_ms", "wind_speed_ms"), ("rele", "relay"),
+                         ("ventana", "window"), ("lazo", "loop"), ("zona_geom", "geometric_zone"),
+                         ("zona_arranque", "pickup_zone"), ("t_arranque_ms", "t_pickup_ms"),
+                         ("zona_disparo", "trip_zone"), ("t_disparo_ms", "t_trip_ms"),
+                         ("ventana_disparo", "trip_window"), ("zona_disparo_psb", "trip_zone_psb"),
+                         ("t_disparo_psb_ms", "t_trip_psb_ms"), ("ventana_disparo_psb", "trip_window_psb"),
+                         ("psb_detecta", "psb_detected"), ("psb_transito_max_ms", "psb_transit_max_ms"),
+                         ("psb_bloqueo_ms", "psb_block_ms"), ("min_absZ1_ohm", "min_abs_z1_ohm"),
+                         ("estab_calc", "stability_calc"), ("t_ini_ms", "t_start_ms"),
+                         ("t_fin_ms", "t_end_ms"), ("t_max_Z2_s", "t_max_z2_s"), ("t_max_Z3_s", "t_max_z3_s"),
+                         ("giro_deg", "rotation_deg"), ("recorrido_rel", "relative_travel"),
+                         ("cambios_zona", "zone_changes"), ("zR_med", "z_r_med"), ("zX_med", "z_x_med"),
+                         ("vel_osc_ohm_s", "swing_speed_ohm_s"), ("etiqueta", "label"),
+                         ("fases_medidas", "measured_phases"), ("metodo", "method"), ("coincide", "match"),
+                         ("falla_tipo", "fault_type"), ("falla_ubic", "fault_location"),
+                         ("falla_rf_ohm", "fault_resistance_ohm"), ("osc_estado", "stability_state")]:
+            if n_k in df_obj.columns and o_k not in df_obj.columns:
+                df_obj[o_k] = df_obj[n_k]
+            elif o_k in df_obj.columns and n_k not in df_obj.columns:
+                df_obj[n_k] = df_obj[o_k]
+
+Dd["context"] = [ctx_de(a, b) for a, b in zip(Dd.source_variant, Dd.wind_speed_ms)]
+Dv["context"] = [ctx_de(a, b) for a, b in zip(Dv.source_variant, Dv.wind_speed_ms)]
+Dd["ctx"] = Dd["context"]
+Dv["ctx"] = Dv["context"]
 pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 40)
 pd.set_option("display.max_rows", 400)
@@ -690,18 +798,18 @@ P("")
 P("=" * 100)
 P("A. PHASE VERIFICATION (measured faulted phases vs label; abcg = abc)")
 if len(Df):
-    ok_ = Df[Df.coincide.astype(str).isin(["0", "1", "0.0", "1.0"])]
+    ok_ = Df[Df["match"].astype(str).isin(["0", "1", "0.0", "1.0"])]
     P("  verified %d faults ; match %d ; do NOT match %d ; no direct measurement %d (Bus 1' and Bus T33, behind T WF)"
-      % (len(ok_), (ok_.coincide.astype(float) == 1).sum(), (ok_.coincide.astype(float) == 0).sum(), len(Df) - len(ok_)))
-    tab = ok_.assign(ok=ok_.coincide.astype(float) == 1).groupby("etiqueta").ok.agg(["sum", "count"])
+      % (len(ok_), (ok_["match"].astype(float) == 1).sum(), (ok_["match"].astype(float) == 0).sum(), len(Df) - len(ok_)))
+    tab = ok_.assign(ok=ok_["match"].astype(float) == 1).groupby("label").ok.agg(["sum", "count"])
     P("  by type (match / verified): " + " ; ".join("%s %d/%d" % (k, v["sum"], v["count"]) for k, v in tab.iterrows()))
-    mal = ok_[ok_.coincide.astype(float) == 0]
+    mal = ok_[ok_["match"].astype(float) == 0]
     if len(mal):
         P("  those that do NOT match, grouped (location | label -> measured | method : cases ; variants):")
-        g_ = mal.groupby(["falla_ubic", "etiqueta", "fases_medidas", "metodo"])
+        g_ = mal.groupby(["fault_location", "label", "measured_phases", "method"])
         for (u_, e_, m_, me_), h in sorted(g_, key=lambda kv: -len(kv[1]))[:30]:
             P("    %-28s %-5s -> %-5s | %-26s : %3d ; %s" % (u_, e_, m_, me_, len(h),
-                                                           ",".join(sorted(set(h.variante.astype(str))))))
+                                                           ",".join(sorted(set(h.source_variant.astype(str))))))
 
 # ---------------------------------------------------------------- B. security
 P("")
@@ -710,91 +818,92 @@ P("B. SECURITY: trips WITHOUT a fault (windows osc / estres / post), by family a
 P("   (case-relay pairs that trip ; without PSB -> with PSB) ; UNSTABLE cases separately (rotor-angle difference > 180")
 P("   degrees in the record: F3/F4/F8 from the index, the rest computed from G1-G3_ang). In an unstable case a")
 P("   'post' trip is the passage through the electrical center of the loss of synchronism, not an undue fault trip")
-seg = Dd[Dd.ventana_disparo.isin(["osc", "estres", "post"]) | Dd.ventana_disparo_psb.isin(["osc", "estres", "post"])].copy()
-if "estab_calc" not in Dd.columns:
-    Dd["estab_calc"] = ""
+seg = Dd[Dd.trip_window.isin(["swing", "stress", "post", "osc", "estres"]) | Dd.trip_window_psb.isin(["swing", "stress", "post", "osc", "estres"])].copy()
+if "stability_calc" not in Dd.columns:
+    Dd["stability_calc"] = ""
 # 13-Oct: if the index or the computation (unwrapped angles / runaway machine) says 'inestable', the case is unstable
-Dd["estab"] = ["inestable" if "inestable" in (str(x), str(y)) else
+Dd["estab"] = ["unstable" if "unstable" in (str(x), str(y)) else
                (x if isinstance(x, str) and x.strip() and x != "nan" else
                 (y if isinstance(y, str) and y.strip() and y != "nan" else "-"))
-               for x, y in zip(Dd.osc_estado, Dd.estab_calc)]
-for fam, g in Dd.groupby("familia"):
+               for x, y in zip(Dd.stability_state, Dd.stability_calc)]
+for fam, g in Dd.groupby("family"):
     filas = []
-    for (ctx, est), h in g.groupby(["ctx", "estab"]):
-        s0 = h[h.ventana_disparo.isin(["osc", "estres", "post"])]
-        s1 = h[h.ventana_disparo_psb.isin(["osc", "estres", "post"])]
+    for (ctx, est), h in g.groupby(["context", "estab"]):
+        s0 = h[h.trip_window.isin(["swing", "stress", "post", "osc", "estres"])]
+        s1 = h[h.trip_window_psb.isin(["swing", "stress", "post", "osc", "estres"])]
         cnt = lambda s, col: "/".join(str(int((s[col] == k).sum())) for k in (1, 2, 3))
         filas.append("%s%s: cases %d | Z1/Z2/Z3 without PSB %s, with PSB %s" % (
-            ctx, (" [%s]" % est) if est not in ("-",) else "", h.archivo.nunique(), cnt(s0, "zona_disparo"),
-            cnt(s1, "zona_disparo_psb")))
+            ctx, (" [%s]" % est) if est not in ("-",) else "", h.file.nunique(), cnt(s0, "trip_zone"),
+            cnt(s1, "trip_zone_psb")))
     P("  %s" % fam)
     for x in filas:
         P("    " + x)
-mal_seg = Dd[Dd.ventana_disparo.isin(["osc", "estres", "post"])]
+mal_seg = Dd[Dd.trip_window.isin(["swing", "stress", "post", "osc", "estres"])]
 if len(mal_seg):
     P("  relays that trip most without a fault (without PSB): " + ", ".join(
-        "%s %d" % (k, v) for k, v in mal_seg.rele.value_counts().head(8).items()))
-z3c = Dv[Dv.ventana.isin(["osc", "estres"])]
+        "%s %d" % (k, v) for k, v in mal_seg.relay.value_counts().head(8).items()))
+z3c = Dv[Dv.window.isin(["swing", "stress", "osc", "estres"])]
 if len(z3c):
     P("  maximum continuous time inside Z3 without a fault (s; timer %.1f s), by family and variant (max over relays):"
       % T_ZONA[3])
-    P(z3c.pivot_table(index="familia", columns="ctx", values="t_max_Z3_s", aggfunc="max").round(2).to_string())
+    P(z3c.pivot_table(index="family", columns="context", values="t_max_z3_s", aggfunc="max").round(2).to_string())
 
 # ---------------------------------------------------------------- C. faults
 P("")
 P("=" * 100)
 P("C. FAULTS: zone reached (pickup, fault loops) vs GEOMETRIC zone (forward path, without infeed)")
-fv = Dv[Dv.ventana.isin(["falla"])].copy()
+fv = Dv[Dv.window.isin(["fault", "falla"])].copy()
 
 
 def ver(row):
-    zg, za = row.zona_geom, row.zona_arranque
+    zg, za = row.geometric_zone, row.pickup_zone
     if pd.isna(zg):
         return "?"
     zg, za = int(zg), int(za)
     if zg == 0:
-        return "OK (no ve)" if za == 0 else "SOBREALCANCE (ve Z%d)" % za
+        return "OK (does not see)" if za == 0 else "OVERREACH (sees Z%d)" % za
     if za == zg:
         return "OK"
     if za == 0:
-        return "NO VE"
-    return "subalcance" if za > zg else "sobrealcance"
+        return "DOES NOT SEE"
+    return "underreach" if za > zg else "overreach"
 
 
 if len(fv):
-    fv["veredicto"] = fv.apply(ver, axis=1)
-    for fam in ("F1_FALLA", "F2_Z3_SOSTENIDA", "F4_FALLA_EN_OSC", "F7_FALLA_EN_ESTRES"):
-        g = fv[(fv.familia == fam) & fv.rele.isin(RELES_INTERES)]
+    fv["verdict"] = fv.apply(ver, axis=1)
+    fv["veredicto"] = fv["verdict"]
+    for fam in ("F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT", "F4_FAULT_DURING_SWING", "F7_FAULT_DURING_STRESS"):
+        g = fv[(fv.family == fam) & fv.relay.isin(RELES_INTERES)]
         if not len(g):
             continue
         P("  %s (relays of interest; cases)" % fam)
-        P(pd.crosstab([g.rele, g.zona_geom.map(zt)], [g.ctx, g.veredicto]).to_string())
+        P(pd.crosstab([g.relay, g.geometric_zone.map(zt)], [g.context, g.verdict]).to_string())
 
 # ---------------------------------------------------------------- D. Z3 backup
 P("")
 P("=" * 100)
 P("D. ZONE 3 BACKUP (F2 and F7: sustained fault 1.2 s ; faults whose geometric zone is Z3)")
-dd = Dd.merge(fv[["archivo", "rele", "zona_geom", "zona_arranque"]], on=["archivo", "rele"], how="inner") if len(fv) else Dd.iloc[:0]
-d3 = dd[dd.familia.isin(["F2_Z3_SOSTENIDA", "F7_FALLA_EN_ESTRES"]) & (dd.zona_geom == 3)]
+dd = Dd.merge(fv[["file", "relay", "geometric_zone", "pickup_zone"]], on=["file", "relay"], how="inner") if len(fv) else Dd.iloc[:0]
+d3 = dd[dd.family.isin(["F2_SUSTAINED_ZONE3_FAULT", "F7_FAULT_DURING_STRESS"]) & (dd.geometric_zone == 3)]
 if len(d3):
-    d3 = d3.assign(res=d3.zona_disparo.map(lambda z: "trips Z%d" % z if z else "does NOT trip"),
-                   res_psb=d3.zona_disparo_psb.map(lambda z: "trips Z%d" % z if z else "does NOT trip"))
+    d3 = d3.assign(res=d3.trip_zone.map(lambda z: "trips Z%d" % z if z else "does NOT trip"),
+                   res_psb=d3.trip_zone_psb.map(lambda z: "trips Z%d" % z if z else "does NOT trip"))
     P("  without PSB:")
-    P(pd.crosstab(d3.rele, [d3.ctx, d3.res]).to_string())
+    P(pd.crosstab(d3.relay, [d3.context, d3.res]).to_string())
     P("  with PSB:")
-    P(pd.crosstab(d3.rele, [d3.ctx, d3.res_psb]).to_string())
-    ne = d3[d3.estab == "inestable"].archivo.nunique()
+    P(pd.crosstab(d3.relay, [d3.context, d3.res_psb]).to_string())
+    ne = d3[d3.estab == "unstable"].file.nunique()
     P("  unstable cases among these faults: %d of %d (lose synchronism before or after clearing)"
-      % (ne, d3.archivo.nunique()))
+      % (ne, d3.file.nunique()))
     if ne:
         P("  without PSB, ONLY stable cases:")
-        P(pd.crosstab(d3[d3.estab != "inestable"].rele, [d3[d3.estab != "inestable"].ctx,
-                                                       d3[d3.estab != "inestable"].res]).to_string())
+        P(pd.crosstab(d3[d3.estab != "unstable"].relay, [d3[d3.estab != "unstable"].context,
+                                                       d3[d3.estab != "unstable"].res]).to_string())
         P("  unstable cases by family, variant and fault type (all locations):")
-        ii = Dd[Dd.familia.isin(["F2_Z3_SOSTENIDA", "F7_FALLA_EN_ESTRES"])].drop_duplicates("archivo")
-        P(pd.crosstab([ii.familia, ii.falla_tipo], [ii.ctx, ii.estab]).to_string())
+        ii = Dd[Dd.family.isin(["F2_SUSTAINED_ZONE3_FAULT", "F7_FAULT_DURING_STRESS"])].drop_duplicates("file")
+        P(pd.crosstab([ii.family, ii.fault_type], [ii.context, ii.estab]).to_string())
     P("  Z3 trip time (ms from the event), median by relay and variant:")
-    P(d3[d3.zona_disparo == 3].pivot_table(index="rele", columns="ctx", values="t_disparo_ms", aggfunc="median").round(0).to_string())
+    P(d3[d3.trip_zone == 3].pivot_table(index="relay", columns="context", values="t_trip_ms", aggfunc="median").round(0).to_string())
 else:
     P("  (no F2/F7 cases with geometric zone Z3 yet)")
 
@@ -802,81 +911,81 @@ else:
 P("")
 P("=" * 100)
 P("E. PSB")
-f3 = Dd[Dd.familia == "F3_OSCILACION"]
+f3 = Dd[Dd.family == "F3_SWING"]
 if len(f3):
     P("  F3: relays that detect the swing (outer -> inner transit >= %.0f cycles), by variant and state:" % PSB_DT_CICLOS)
-    P(f3.groupby(["ctx", "estab"]).agg(casos=("archivo", "nunique"), reles_detectan=("psb_detecta", "sum"),
-                                       transito_max_ms=("psb_transito_max_ms", lambda s: pd.to_numeric(s, errors="coerce").max()))
+    P(f3.groupby(["context", "estab"]).agg(cases=("file", "nunique"), relays_detecting=("psb_detected", "sum"),
+                                           transit_max_ms=("psb_transit_max_ms", lambda s: pd.to_numeric(s, errors="coerce").max()))
       .to_string())
-f4 = Dd[(Dd.familia == "F4_FALLA_EN_OSC") & (Dd.ventana_disparo == "falla")]
+f4 = Dd[(Dd.family == "F4_FAULT_DURING_SWING") & (Dd.trip_window.isin(["fault", "falla"]))]
 if len(f4):
-    blq = f4[f4.ventana_disparo_psb != "falla"]
+    blq = f4[~f4.trip_window_psb.isin(["fault", "falla"])]
     P("  F4: trips during the 2nd fault without PSB %d ; of those, the PSB BLOCKS %d (by variant: %s)" % (
-        len(f4), len(blq), ", ".join("%s %d/%d" % (c, (blq.ctx == c).sum(), (f4.ctx == c).sum()) for c in sorted(f4.ctx.unique()))))
+        len(f4), len(blq), ", ".join("%s %d/%d" % (c, (blq.context == c).sum(), (f4.context == c).sum()) for c in sorted(f4.context.unique()))))
 
 # ---------------------------------------------------------------- F. unpredictability
 P("")
 P("=" * 100)
-P("F. UNPREDICTABILITY OF THE TRAJECTORIES (faults: cycles 1-6 of the fault, fault loops ; DFIG vs SYNC_EQ vs SIN_PARQUE)")
+P("F. UNPREDICTABILITY OF THE TRAJECTORIES (faults: cycles 1-6 of the fault, fault loops ; DFIG vs SYNC_EQ vs NO_FARM)")
 P("   rotation = sum of |delta angle| of Z (degrees) ; path = trajectory length / |Z| ; erratic = the zone")
 P("   changes 2 or more times (enters and leaves) ; only relays with the fault inside their geometric reach (Z1-Z3)")
-if "giro_deg" in Dv.columns:
-    fw = Dv[(Dv.ventana == "falla") & Dv.zona_geom.isin([1, 2, 3, 1.0, 2.0, 3.0])].copy()
-    for c in ("giro_deg", "recorrido_rel", "cambios_zona", "zR_med", "zX_med", "vel_osc_ohm_s"):
+if "rotation_deg" in Dv.columns:
+    fw = Dv[(Dv.window.isin(["fault", "falla"])) & Dv.geometric_zone.isin([1, 2, 3, 1.0, 2.0, 3.0])].copy()
+    for c in ("rotation_deg", "relative_travel", "zone_changes", "z_r_med", "z_x_med", "swing_speed_ohm_s"):
         Dv[c] = pd.to_numeric(Dv[c], errors="coerce")
         if c in fw.columns:
             fw[c] = pd.to_numeric(fw[c], errors="coerce")
-    fw["grupo"] = np.where(fw.rele == "DR2'9", "DR2'9 (farm)", "other relays")
-    fw["zg"] = fw.zona_geom.map(zt)
-    fw["erratica"] = (fw.cambios_zona >= 2).astype(float) * 100
+    fw["grupo"] = np.where(fw.relay == "DR2'9", "DR2'9 (farm)", "other relays")
+    fw["zg"] = fw.geometric_zone.map(zt)
+    fw["erratica"] = (fw.zone_changes >= 2).astype(float) * 100
     p90 = lambda x: np.nanpercentile(x, 90) if np.isfinite(x).any() else np.nan
-    for fam in ("F1_FALLA", "F2_Z3_SOSTENIDA", "F4_FALLA_EN_OSC", "F7_FALLA_EN_ESTRES"):
-        g = fw[fw.familia == fam]
+    for fam in ("F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT", "F4_FAULT_DURING_SWING", "F7_FAULT_DURING_STRESS"):
+        g = fw[fw.family == fam]
         if not len(g):
             continue
         P("")
         P("  %s: case-relay pairs %d" % (fam, len(g)))
-        for col, fn, tit in (("giro_deg", "median", "median rotation (degrees)"), ("giro_deg", p90, "90th-percentile rotation (degrees)"),
-                             ("recorrido_rel", "median", "median relative path length"),
+        for col, fn, tit in (("rotation_deg", "median", "median rotation (degrees)"), ("rotation_deg", p90, "90th-percentile rotation (degrees)"),
+                             ("relative_travel", "median", "median relative path length"),
                              ("erratica", "mean", "% of erratic trajectories (enter and leave a zone)")):
-            T = g.pivot_table(index=["grupo", "zg"], columns="ctx", values=col, aggfunc=fn)
+            T = g.pivot_table(index=["grupo", "zg"], columns="context", values=col, aggfunc=fn)
             P("   %s:" % tit)
             P(T.round(1).to_string())
     # spread across wind speeds (same fault, same variant): CV of the median impedance of the 1st loop
     P("")
     P("  SPREAD ACROSS WIND SPEEDS (8/9/11 m/s) of the impedance seen by the relay for THE SAME fault:")
     P("   |complex standard deviation| / |mean| of Z (cycles 2-5), median over faults ; DFIG vs SYNC_EQ (same P and Q)")
-    dv = fw[fw.familia.isin(["F1_FALLA", "F2_Z3_SOSTENIDA"]) & fw.variante.isin(["DFIG", "SYNC_EQ"])].copy()
-    dv["z"] = dv.zR_med + 1j * dv.zX_med
+    dv = fw[fw.family.isin(["F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT"]) & fw.source_variant.isin(["DFIG", "SYNC_EQ"])].copy()
+    dv["z"] = dv.z_r_med + 1j * dv.z_x_med
     filas_cv = []
-    for (var, fam, rel, ub, ti, rf), h in dv.groupby(["variante", "familia", "rele", "falla_ubic", "falla_tipo", "falla_rf_ohm"]):
+    for (var, fam, rel, ub, ti, rf), h in dv.groupby(["source_variant", "family", "relay", "fault_location", "fault_type", "fault_resistance_ohm"]):
         zz = h.z.values[np.isfinite(h.z.values)]
         if len(zz) >= 2 and abs(zz.mean()) > 0:
-            filas_cv.append({"variante": var, "familia": fam, "grupo": "DR2'9 (farm)" if rel == "DR2'9" else "other relays",
+            filas_cv.append({"source_variant": var, "family": fam, "grupo": "DR2'9 (farm)" if rel == "DR2'9" else "other relays",
                              "zg": h.zg.iloc[0], "cv": float(np.sqrt(np.mean(np.abs(zz - zz.mean()) ** 2)) / abs(zz.mean()))})
     if filas_cv:
         CV = pd.DataFrame(filas_cv)
-        P(CV.pivot_table(index=["familia", "grupo", "zg"], columns="variante", values="cv", aggfunc="median").round(3).to_string())
+        P(CV.pivot_table(index=["family", "grupo", "zg"], columns="source_variant", values="cv", aggfunc="median").round(3).to_string())
     else:
         P("   (no faults with more than one wind speed yet)")
     # swings: speed at which the impedance crosses the zone region
-    os_ = Dv[(Dv.ventana == "osc") & (Dv.familia == "F3_OSCILACION")].copy()
+    os_ = Dv[(Dv.window.isin(["swing", "osc"])) & (Dv.family == "F3_SWING")].copy()
     if len(os_):
-        os_["estab"] = [x if isinstance(x, str) and x.strip() and x != "nan" else "-" for x in os_.osc_estado]
+        os_["estab"] = [x if isinstance(x, str) and x.strip() and x != "nan" else "-" for x in os_.stability_state]
         P("")
         P("  F3: speed of the impedance inside the outer PSB blinder (|dZ1/dt|, prim. ohm/s; Bah23):")
-        P(os_.groupby(["ctx", "estab"]).agg(casos_rele=("vel_osc_ohm_s", lambda x: int(np.isfinite(x).sum())),
-                                            mediana=("vel_osc_ohm_s", "median"),
-                                            p90=("vel_osc_ohm_s", p90)).round(0).to_string())
+        P(os_.groupby(["context", "estab"]).agg(relay_cases=("swing_speed_ohm_s", lambda x: int(np.isfinite(x).sum())),
+                                                median=("swing_speed_ohm_s", "median"),
+                                                p90=("swing_speed_ohm_s", p90)).round(0).to_string())
 else:
-    P("  (ventanas.csv without the new metrics: run with 'todo')")
+    P("  (windows.csv without the new metrics: run with 'todo')")
 
 # ---------------------------------------------------------------- swing figures
 try:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    cols = {"DFIG": "#c8641e", "SYNC_EQ": "#2c6fb0", "SIN_PARQUE": "#3a8a3a"}
+    cols = {"DFIG": "#c8641e", "SYNC_EQ": "#2c6fb0", "NO_FARM": "#3a8a3a"}
 
     def min_osc(k, rr):
         if rr not in trays[k]:                # SIN_PARQUE does not evaluate DR2'9

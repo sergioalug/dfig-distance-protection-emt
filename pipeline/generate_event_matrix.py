@@ -8,29 +8,29 @@ MOV on C, slip-dependent crowbar). Design: claude/DISENO_matriz_Z3_oscilaciones_
 (each family backed by the literature of the Undermind workspace).
 
 FAMILIES (class fault / non-fault)
-  F1_FALLA          Z1/Z2/region faults (Ber23: 10 types, Rf 0.01/1/10, 8 locations; boundaries 70/90 %)
-  F2_Z3_SOSTENIDA   sustained backup fault of 1.2 s (Z3 timer 0.8-1.2 s: Puj25, Ven21b);
+  F1_FAULT          Z1/Z2/region faults (Ber23: 10 types, Rf 0.01/1/10, 8 locations; boundaries 70/90 %)
+  F2_SUSTAINED_ZONE3_FAULT   sustained backup fault of 1.2 s (Z3 timer 0.8-1.2 s: Puj25, Ven21b);
                     Rf up to 50 ohm (Sah22, Sah21); includes faults outside Z3
-  F3_OSCILACION     3F on Line 4-5 (Ber23) at 20/50/80 % (Bah23) and on Line 6-7; clearing 3-18 cycles
+  F3_SWING     3F on Line 4-5 (Ber23) at 20/50/80 % (Bah23) and on Line 6-7; clearing 3-18 cycles
                     (Ber23 3; Sah21 SPS 4-9 / UPS 12-20; Ven21 7.5/17.5), removing the fault (Ber23) or
                     opening the line (Had19c, Jal23, Muk24); 3 s after clearing
-  F4_FALLA_EN_OSC   fault during the swing (Ber23 1320 cases; Moh19; Tah22; Sah22)
-  F5_CARGA          heavy load: step x1.2/1.35/1.5 (Ven21, Ber23 up to 150 %), ramp (Ven21b),
+  F4_FAULT_DURING_SWING   fault during the swing (Ber23 1320 cases; Moh19; Tah22; Sah22)
+  F5_LOAD_STRESS          heavy load: step x1.2/1.35/1.5 (Ven21, Ber23 up to 150 %), ramp (Ven21b),
                     outage of Line 5-6 + loads 6 and 8 x1.5/2 (Sah21, WSCC 9-bus)
-  F6_TENSION        voltage stress: Q of the loads in steps every 0.5 s (Ven21, Ven21b, Sah22)
-  F7_FALLA_EN_ESTRES sustained zone-3 fault during heavy load / voltage stress (Sah22)
-  F8_CONTINGENCIA   trip of G3 and line outages, alone and with overload (Ven21, Ven21b, Muk24)
-  F9_MANIOBRA       load connection (non-fault, Ber23 Table II; sizes not published)
+  F6_VOLTAGE_STRESS        voltage stress: Q of the loads in steps every 0.5 s (Ven21, Ven21b, Sah22)
+  F7_FAULT_DURING_STRESS sustained zone-3 fault during heavy load / voltage stress (Sah22)
+  F8_CONTINGENCY   trip of G3 and line outages, alone and with overload (Ven21, Ven21b, Muk24)
+  F9_SWITCHING       load connection (non-fault, Ber23 Table II; sizes not published)
 
 FARM VARIANTS (to attribute the effect to the DFIG)
   DFIG        the fitted farm, wind speeds 11 / 9 / 8 m/s (22 m/s = 11: both at rated power)
   SYNC_EQ     equivalent synchronous machine (same P and Q as the DFIG at each wind speed) at the
               DFIG bus: it is CREATED during the run (type copied from that of G2 with the voltage and power of the farm)
               and DELETED at the end; the DFIG is out of service meanwhile
-  SIN_PARQUE  T WF, DFIG and its composite out of service (G1 takes the difference)
+  NO_FARM  T WF, DFIG and its composite out of service (G1 takes the difference)
 
 PROFILE (PERFIL)
-  "PRUEBA"   1 case per family (DFIG 11 m/s) + 1 swing with SYNC_EQ and SIN_PARQUE + check of the
+  "PRUEBA"   1 case per family (DFIG 11 m/s) + 1 swing with SYNC_EQ and NO_FARM + check of the
              parallel loads; measures computing seconds per simulated second and ESTIMATES the hours of REDUCIDO and
              COMPLETO. Run this first.
   "REDUCIDO" reduced grid (for a first campaign)
@@ -43,9 +43,9 @@ SIGNALS (compressed CSV .csv.gz per case, uniform time)
   I9_89) ; G1-G3 speed and angle ; DFIG bypass, Irot, P, Q, speed ; SYNC_EQ P, speed ;
   P and Q of the loads. Short cases (F1, F9): 128 samples/cycle, -6 to +7.8 cycles (as Bera).
   Long cases: 64 samples/cycle, from 0.1 s before the first event to the end.
-OUTPUTS (folder matriz_z3_ninebus next to the script)
-  <variant>\<family>\<id>.csv.gz ; indice_matriz.csv (labels per case) ;
-  generate_event_matrix.txt ; estimacion_tiempos.txt (PRUEBA) ; PRUEBA writes to _prueba\
+OUTPUTS (folder campaign_base next to the script)
+  <variant>\<family>\<id>.csv.gz ; case_index.csv (labels per case) ;
+  generate_event_matrix.txt ; time_estimate.txt (PRUEBA) ; PRUEBA writes to _test\
   CARGA/TENSION/MANIOBRA: parallel loads connected by a switch (EvtLod does not act in EMT, 1-Oct)
 READING: ComRes exports the ElmRes to a temporary CSV (%TEMP%\z3mat_export.csv) and it is checked against
   GetValue the 1st time for each variant; if it does not match, it falls back to GetValue (slow) and warns
@@ -56,11 +56,11 @@ HOW TO RUN
 import sys, os, io, csv, gzip, json, math, bisect, cmath, time
 
 # =============================================================================
-PERFIL = "COMPLETO"                      # "PRUEBA" | "REDUCIDO" | "COMPLETO" (3rd test 1-Oct: COMPLETO ~6 h, ~5 GB)
-VARIANTES = ["DFIG", "SYNC_EQ", "SIN_PARQUE"]
+PERFIL = "FULL"                      # "PRUEBA" | "REDUCIDO" | "COMPLETO" (3rd test 1-Oct: COMPLETO ~6 h, ~5 GB)
+VARIANTES = ["DFIG", "SYNC_EQ", "NO_FARM"]
 VIENTOS = [11, 9, 8]                     # DFIG and SYNC_EQ ; SIN_PARQUE runs only once
-FAMILIAS = ["F1_FALLA", "F2_Z3_SOSTENIDA", "F3_OSCILACION", "F4_FALLA_EN_OSC", "F5_CARGA",
-            "F6_TENSION", "F7_FALLA_EN_ESTRES", "F8_CONTINGENCIA", "F9_MANIOBRA"]
+FAMILIAS = ["F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT", "F3_SWING", "F4_FAULT_DURING_SWING", "F5_LOAD_STRESS",
+            "F6_VOLTAGE_STRESS", "F7_FAULT_DURING_STRESS", "F8_CONTINGENCY", "F9_SWITCHING"]
 T_POST = 2.0                             # simulated s after the last event (swing 0.6-2.6 Hz: Ven21, Bah23; Z3 1 s)
 # PRUEBA: which families and variants to test (None = all). 3rd test (1-Oct): all, to measure the times
 # with the fast reading (in the 2nd one, 95 % of the time was reading the ElmRes with GetValue)
@@ -107,17 +107,17 @@ TIPOS = {"abcg": (0, None), "ag": (2, 0), "bg": (2, 1), "cg": (2, 2), "abg": (3,
 TODOS_TIPOS = ["ag", "bg", "cg", "ab", "bc", "ac", "abg", "bcg", "acg", "abcg"]
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DIR_OUT = os.path.join(DIR, "matriz_z3_ninebus")
+DIR_OUT = os.path.join(DIR, "campaign_base")
 os.makedirs(DIR_OUT, exist_ok=True)
 DIR_EST = DIR_OUT                        # state and estimates always in the main folder
-if PERFIL == "PRUEBA":
+if PERFIL == "TEST":
     # the test writes to _prueba\ (the previous one is MOVED to _prueba_anterior_<date>\): it does not mix with the matrix
-    _pr = os.path.join(DIR_OUT, "_prueba")
+    _pr = os.path.join(DIR_OUT, "_test")
     if os.path.isdir(_pr):
         os.replace(_pr, os.path.join(DIR_OUT, "_prueba_anterior_" + time.strftime("%Y%m%d_%H%M%S")))
     DIR_OUT = _pr
     os.makedirs(DIR_OUT, exist_ok=True)
-ESTADO = os.path.join(DIR_EST, "estado_matriz.json")
+ESTADO = os.path.join(DIR_EST, "run_state.json")
 _f = io.open(os.path.join(DIR, "generate_event_matrix.txt"), "a", encoding="utf-8")
 
 
@@ -257,17 +257,17 @@ def ubic_id(u):
 def region_dr29(u):
     """fault region for the Bera relay DR2'9 (at 2' looking towards Bus 9)"""
     if u[0] == "bus" and u[1] in ("Bus 1 prime", "Bus T33", "Bus 2 prime"):
-        return "inversa"
+        return "reverse"
     if u[0] == "lin" and u[1] == "Line 2'-9":
-        return "interna"
+        return "internal"
     if u[1] in ("Bus 9C", "Line 4-9", "Line 8-9", "Bus 9"):
-        return "directa"
-    return "remota"
+        return "forward"
+    return "remote"
 
 
 def familias(perfil):
     """list of (family, descriptor) ; the descriptor is a dict with what defines the case"""
-    R = perfil == "REDUCIDO"
+    R = perfil == "REDUCED"
     out = []
     # F1: Z1/Z2/region faults (clearing 6 cycles, window as in Bera)
     ub = [("loc%d" % k, UBIC_BERA[k]) for k in range(1, 9)] + [
@@ -279,7 +279,7 @@ def familias(perfil):
     for nm, u in ub:
         for tp in (["ag", "bc", "bcg", "abcg"] if R else TODOS_TIPOS):
             for rf in ([0.01, 10.0] if R else [0.01, 1.0, 10.0]):
-                out.append(("F1_FALLA", {"ub": u, "ub_nombre": nm, "tipo": tp, "rf": rf, "dur": 6 * T, "theta": 0.0}))
+                out.append(("F1_FAULT", {"ub": u, "ub_nombre": nm, "tipo": tp, "rf": rf, "dur": 6 * T, "theta": 0.0}))
     # F2: sustained backup fault (Z3), includes outside Z3
     lug = [L("Line 8-9", 10, "Bus 9"), L("Line 8-9", 50, "Bus 9"), L("Line 8-9", 90, "Bus 9"),
            L("Line 4-9", 10, "Bus 9C"), L("Line 4-9", 50, "Bus 9C"), L("Line 4-9", 90, "Bus 9C"),
@@ -289,14 +289,14 @@ def familias(perfil):
     for u in lug:
         for tp in (["ag", "abcg"] if R else ["ag", "bc", "bcg", "abcg"]):
             for rf in ([0.01, 50.0] if R else [0.01, 10.0, 50.0]):
-                out.append(("F2_Z3_SOSTENIDA", {"ub": u, "tipo": tp, "rf": rf, "dur": T_Z3, "theta": 0.0}))
+                out.append(("F2_SUSTAINED_ZONE3_FAULT", {"ub": u, "tipo": tp, "rf": rf, "dur": T_Z3, "theta": 0.0}))
     # F3: swings without a fault
     ini = [L("Line 4-5", 50, "Bus 4")] if R else [L("Line 4-5", 20, "Bus 4"), L("Line 4-5", 50, "Bus 4"),
                                                   L("Line 4-5", 80, "Bus 4"), L("Line 6-7", 50, "Bus 6")]
     for u in ini:
         for cic in ([3, 9, 15] if R else [3, 6, 9, 12, 15, 18]):
-            for modo in ("quita_falla", "abre_linea"):
-                out.append(("F3_OSCILACION", {"ub": u, "tipo": "abcg", "rf": 0.01, "dur": cic * T, "modo": modo}))
+            for modo in ("fault_removed", "line_opened"):
+                out.append(("F3_SWING", {"ub": u, "tipo": "abcg", "rf": 0.01, "dur": cic * T, "modo": modo}))
     # F4: fault during the swing
     for cic in ([15] if R else [6, 15]):
         for dt2 in ([1.0] if R else [0.5, 1.0]):
@@ -305,102 +305,102 @@ def familias(perfil):
                             ("loc7", UBIC_BERA[7]), ("loc8", UBIC_BERA[8])]):
                 for tp in (["ag", "abcg"] if R else ["ag", "bc", "abcg"]):
                     for rf in ([0.01] if R else [0.01, 10.0]):
-                        out.append(("F4_FALLA_EN_OSC", {"ub": L("Line 4-5", 50, "Bus 4"), "tipo": "abcg", "rf": 0.01,
-                                                        "dur": cic * T, "modo": "abre_linea", "dt2": dt2, "ub2": u2,
+                        out.append(("F4_FAULT_DURING_SWING", {"ub": L("Line 4-5", 50, "Bus 4"), "tipo": "abcg", "rf": 0.01,
+                                                        "dur": cic * T, "modo": "line_opened", "dt2": dt2, "ub2": u2,
                                                         "ub2_nombre": nm, "tipo2": tp, "rf2": rf, "dur2": 6 * T}))
     # F5: heavy load
     for fac in ([1.5] if R else [1.2, 1.35, 1.5]):
-        out.append(("F5_CARGA", {"cargas": CARGAS, "fac_p": fac, "fac_q": fac, "pasos": 1, "dtp": 0.0}))
+        out.append(("F5_LOAD_STRESS", {"cargas": CARGAS, "load_p_factor": fac, "load_q_factor": fac, "pasos": 1, "dtp": 0.0}))
     if not R:
-        out.append(("F5_CARGA", {"cargas": CARGAS, "fac_p": 1.5, "fac_q": 1.5, "pasos": 10, "dtp": 0.15}))
+        out.append(("F5_LOAD_STRESS", {"cargas": CARGAS, "load_p_factor": 1.5, "load_q_factor": 1.5, "pasos": 10, "dtp": 0.15}))
     for fac in ([2.0] if R else [1.5, 2.0]):
-        out.append(("F5_CARGA", {"cargas": ["Load 6", "Load 8"], "fac_p": fac, "fac_q": fac, "pasos": 1, "dtp": 0.0,
+        out.append(("F5_LOAD_STRESS", {"cargas": ["Load 6", "Load 8"], "load_p_factor": fac, "load_q_factor": fac, "pasos": 1, "dtp": 0.0,
                                  "fuera": "Line 5-6"}))
     # F6: voltage stress (Q in steps every 0.5 s)
     for fac in ([3.0] if R else [2.0, 3.0, 4.0]):
-        out.append(("F6_TENSION", {"cargas": CARGAS, "fac_p": 1.0, "fac_q": fac, "pasos": 6, "dtp": 0.5}))
+        out.append(("F6_VOLTAGE_STRESS", {"cargas": CARGAS, "load_p_factor": 1.0, "load_q_factor": fac, "pasos": 6, "dtp": 0.5}))
     if not R:
-        out.append(("F6_TENSION", {"cargas": CARGAS, "fac_p": 1.0, "fac_q": 3.0, "pasos": 6, "dtp": 0.5, "fuera": "Line 5-6"}))
+        out.append(("F6_VOLTAGE_STRESS", {"cargas": CARGAS, "load_p_factor": 1.0, "load_q_factor": 3.0, "pasos": 6, "dtp": 0.5, "fuera": "Line 5-6"}))
     # F7: sustained zone-3 fault during stress
     for est in ([("carga", 1.5, 1.5, 1, 0.0)] if R else [("carga", 1.5, 1.5, 1, 0.0), ("tension", 1.0, 3.0, 6, 0.5)]):
         for nm, u2 in ([("loc8", UBIC_BERA[8])] if R else [("loc8", UBIC_BERA[8]), ("b49_90", L("Line 4-9", 90, "Bus 9C"))]):
             for tp in (["abcg"] if R else ["ag", "abcg"]):
                 for rf in ([0.01] if R else [0.01, 10.0]):
-                    out.append(("F7_FALLA_EN_ESTRES", {"cargas": CARGAS, "estres": est[0], "fac_p": est[1], "fac_q": est[2],
+                    out.append(("F7_FAULT_DURING_STRESS", {"cargas": CARGAS, "estres": est[0], "load_p_factor": est[1], "load_q_factor": est[2],
                                                       "pasos": est[3], "dtp": est[4], "ub2": u2, "ub2_nombre": nm,
                                                       "tipo2": tp, "rf2": rf, "dur2": T_Z3}))
     # F8: contingencies
     for c in ([("gen", "G3", 1.0), ("lin", "Line 5-6", 1.0)] if R else
               [("gen", "G3", 1.0), ("lin", "Line 5-6", 1.0), ("lin", "Line 6-7", 1.0), ("lin", "Line 7-8", 1.0),
                ("gen", "G3", 1.35)]):
-        out.append(("F8_CONTINGENCIA", {"tipo_c": c[0], "objeto": c[1], "fac_p": c[2], "fac_q": c[2], "cargas": CARGAS}))
+        out.append(("F8_CONTINGENCY", {"tipo_c": c[0], "objeto": c[1], "load_p_factor": c[2], "load_q_factor": c[2], "cargas": CARGAS}))
     # F9: load switching (non-fault)
     for cg in (["Load 8"] if R else CARGAS):
         for pct in ([40.0] if R else [20.0, 40.0]):
             for th in ([0.0] if R else [0.0, 90.0]):
-                out.append(("F9_MANIOBRA", {"cargas": [cg], "fac_p": 1 + pct / 100.0, "fac_q": 1 + pct / 100.0,
+                out.append(("F9_SWITCHING", {"cargas": [cg], "load_p_factor": 1 + pct / 100.0, "load_q_factor": 1 + pct / 100.0,
                                             "pasos": 1, "dtp": 0.0, "theta": th}))
     return out
 
 
 def id_caso(fam, d):
-    if fam in ("F1_FALLA", "F2_Z3_SOSTENIDA"):
+    if fam in ("F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT"):
         return "%s_%s_%s_R%s" % (fam[:2], d.get("ub_nombre") or ubic_id(d["ub"]), d["tipo"], fmt_n(d["rf"]).replace(".", "p"))
-    if fam == "F3_OSCILACION":
-        return "F3_%s_c%02d_%s" % (ubic_id(d["ub"]), int(round(d["dur"] / T)), "QF" if d["modo"] == "quita_falla" else "AL")
-    if fam == "F4_FALLA_EN_OSC":
+    if fam == "F3_SWING":
+        return "F3_%s_c%02d_%s" % (ubic_id(d["ub"]), int(round(d["dur"] / T)), "QF" if d["modo"] == "fault_removed" else "AL")
+    if fam == "F4_FAULT_DURING_SWING":
         return "F4_c%02d_d%02d_%s_%s_R%s" % (int(round(d["dur"] / T)), int(round(10 * d["dt2"])), d["ub2_nombre"],
                                              d["tipo2"], fmt_n(d["rf2"]).replace(".", "p"))
-    if fam in ("F5_CARGA", "F6_TENSION"):
-        return "%s_%s_p%03d_q%03d_n%02d%s" % (fam[:2], "".join(c.split()[-1] for c in d["cargas"]), int(round(100 * d["fac_p"])),
-                                              int(round(100 * d["fac_q"])), d["pasos"], ("_sin" + d["fuera"].split()[-1].replace("-", "")) if d.get("fuera") else "")
-    if fam == "F7_FALLA_EN_ESTRES":
+    if fam in ("F5_LOAD_STRESS", "F6_VOLTAGE_STRESS"):
+        return "%s_%s_p%03d_q%03d_n%02d%s" % (fam[:2], "".join(c.split()[-1] for c in d["cargas"]), int(round(100 * d["load_p_factor"])),
+                                              int(round(100 * d["load_q_factor"])), d["pasos"], ("_sin" + d["fuera"].split()[-1].replace("-", "")) if d.get("fuera") else "")
+    if fam == "F7_FAULT_DURING_STRESS":
         return "F7_%s_%s_%s_R%s" % (d["estres"], d["ub2_nombre"], d["tipo2"], fmt_n(d["rf2"]).replace(".", "p"))
-    if fam == "F8_CONTINGENCIA":
-        return "F8_%s_%s_p%03d" % (d["tipo_c"], d["objeto"].replace("Line ", "L").replace("-", ""), int(round(100 * d["fac_p"])))
-    if fam == "F9_MANIOBRA":
-        return "F9_%s_p%03d_th%03d" % (d["cargas"][0].split()[-1], int(round(100 * d["fac_p"])), int(d["theta"]))
+    if fam == "F8_CONTINGENCY":
+        return "F8_%s_%s_p%03d" % (d["tipo_c"], d["objeto"].replace("Line ", "L").replace("-", ""), int(round(100 * d["load_p_factor"])))
+    if fam == "F9_SWITCHING":
+        return "F9_%s_p%03d_th%03d" % (d["cargas"][0].split()[-1], int(round(100 * d["load_p_factor"])), int(d["theta"]))
     return fam
 
 
 # computing s per simulated s measured in the 1st PRUEBA (1-Oct, DFIG 11 m/s): used to estimate the
 # families that the current test does not run
-TASA_PREVIA = {"F1_FALLA": 71.7, "F2_Z3_SOSTENIDA": 52.9, "F3_OSCILACION": 63.8, "F4_FALLA_EN_OSC": 64.8,
-               "F5_CARGA": 107.5, "F6_TENSION": 127.4, "F7_FALLA_EN_ESTRES": 138.2, "F8_CONTINGENCIA": 108.4,
-               "F9_MANIOBRA": 58.3}
+TASA_PREVIA = {"F1_FAULT": 71.7, "F2_SUSTAINED_ZONE3_FAULT": 52.9, "F3_SWING": 63.8, "F4_FAULT_DURING_SWING": 64.8,
+               "F5_LOAD_STRESS": 107.5, "F6_VOLTAGE_STRESS": 127.4, "F7_FAULT_DURING_STRESS": 138.2, "F8_CONTINGENCY": 108.4,
+               "F9_SWITCHING": 58.3}
 
 
 def duracion(fam, d):
     """simulated s of a case (nominal t0 = T_REF + half a cycle)"""
     t0 = T_REF + T / 2
-    if fam in ("F1_FALLA", "F9_MANIOBRA"):
+    if fam in ("F1_FAULT", "F9_SWITCHING"):
         return t0 + 7.8 * T
-    if fam == "F2_Z3_SOSTENIDA":
+    if fam == "F2_SUSTAINED_ZONE3_FAULT":
         return t0 + d["dur"] + 0.3
-    if fam == "F3_OSCILACION":
+    if fam == "F3_SWING":
         return t0 + d["dur"] + T_POST
-    if fam == "F4_FALLA_EN_OSC":
+    if fam == "F4_FAULT_DURING_SWING":
         return t0 + d["dur"] + d["dt2"] + d["dur2"] + 0.3
-    if fam in ("F5_CARGA", "F6_TENSION"):
+    if fam in ("F5_LOAD_STRESS", "F6_VOLTAGE_STRESS"):
         return t0 + (0.3 if d.get("fuera") else 0.0) + (d["pasos"] - 1) * d["dtp"] + T_POST
-    if fam == "F7_FALLA_EN_ESTRES":
+    if fam == "F7_FAULT_DURING_STRESS":
         return t0 + (d["pasos"] - 1) * d["dtp"] + 1.0 + d["dur2"] + 0.3
-    if fam == "F8_CONTINGENCIA":
-        return t0 + (0.5 if d["fac_p"] != 1.0 else 0.0) + T_POST
+    if fam == "F8_CONTINGENCY":
+        return t0 + (0.5 if d["load_p_factor"] != 1.0 else 0.0) + T_POST
     return 2.0
 
 
 def es_largo(fam):
-    return fam not in ("F1_FALLA", "F9_MANIOBRA")
+    return fam not in ("F1_FAULT", "F9_SWITCHING")
 
 
 def seleccion_prueba(casos):
     """PRUEBA: the first 'representative' case of each family"""
-    pref = {"F1_FALLA": "F1_loc5_bc_R0p01", "F2_Z3_SOSTENIDA": "F2_L89_50_abcg_R0p01",
-            "F3_OSCILACION": "F3_L45_50_c15_AL", "F4_FALLA_EN_OSC": "F4_c15_d10_loc8_abcg_R0p01",
-            "F5_CARGA": "F5_468_p150_q150_n01", "F6_TENSION": "F6_468_p100_q300_n06",
-            "F7_FALLA_EN_ESTRES": "F7_carga_loc8_abcg_R0p01", "F8_CONTINGENCIA": "F8_gen_G3_p100",
-            "F9_MANIOBRA": "F9_8_p140_th000"}
+    pref = {"F1_FAULT": "F1_loc5_bc_R0p01", "F2_SUSTAINED_ZONE3_FAULT": "F2_L89_50_abcg_R0p01",
+            "F3_SWING": "F3_L45_50_c15_AL", "F4_FAULT_DURING_SWING": "F4_c15_d10_loc8_abcg_R0p01",
+            "F5_LOAD_STRESS": "F5_468_p150_q150_n01", "F6_VOLTAGE_STRESS": "F6_468_p100_q300_n06",
+            "F7_FAULT_DURING_STRESS": "F7_carga_loc8_abcg_R0p01", "F8_CONTINGENCY": "F8_gen_G3_p100",
+            "F9_SWITCHING": "F9_8_p140_th000"}
     sel = []
     for fam in FAMILIAS:
         c = [x for x in casos if x[0] == fam and id_caso(*x) == pref.get(fam)]
@@ -414,7 +414,7 @@ def seleccion_prueba(casos):
 P("=" * 78)
 P("Z3 / SWING MATRIX OF THE NINE-BUS (%s) ; PERFIL %s" % (time.strftime("%Y-%m-%d %H:%M"), PERFIL))
 P("=" * 78)
-if PERFIL not in ("PRUEBA", "REDUCIDO", "COMPLETO"):
+if PERFIL not in ("TEST", "REDUCED", "FULL"):
     abortar("PERFIL must be PRUEBA, REDUCIDO or COMPLETO")
 if app.ActivateProject(PROYECTO) != 0:
     abortar("could not activate '%s'" % PROYECTO)
@@ -572,7 +572,7 @@ def cambiar(o, a, v):
 
 
 def guardar_estado(activo):
-    st = {"activo": activo, "fecha": time.strftime("%Y-%m-%d %H:%M"), "attrs": {}}
+    st = {"activo": activo, "date": time.strftime("%Y-%m-%d %H:%M"), "attrs": {}}
     for (o, a, val) in cambios:
         try:
             json.dumps(val)
@@ -893,7 +893,7 @@ def poner_variante(var, viento, ref_dfig):
     if var == "DFIG":
         cambiar(asm, "pgini", round(FRACCION[viento] * PGINI_NOM, 4))
         return "DFIG pgini %s MW/machine" % fmt_n(leer(asm, "pgini"))
-    if var == "SIN_PARQUE":
+    if var == "NO_FARM":
         for o in (asm, comp, twf):
             cambiar(o, "outserv", 1)
         return "farm out of service (T WF, DFIG and composite)"
@@ -956,33 +956,33 @@ def crear_sync():
 def armar_eventos(fam, d, t0, tag):
     """creates the events; returns (t of the last event, extra labels)"""
     et = {}
-    if fam in ("F1_FALLA", "F2_Z3_SOSTENIDA"):
+    if fam in ("F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT"):
         ev_falla(tag, d["ub"], d["tipo"], d["rf"], t0, t0 + d["dur"])
         return t0 + d["dur"], et
-    if fam == "F3_OSCILACION":
-        ev_falla(tag, d["ub"], d["tipo"], d["rf"], t0, t0 + d["dur"], abrir=d["modo"] == "abre_linea")
+    if fam == "F3_SWING":
+        ev_falla(tag, d["ub"], d["tipo"], d["rf"], t0, t0 + d["dur"], abrir=d["modo"] == "line_opened")
         return t0 + d["dur"], et
-    if fam == "F4_FALLA_EN_OSC":
+    if fam == "F4_FAULT_DURING_SWING":
         ev_falla(tag + "a", d["ub"], d["tipo"], d["rf"], t0, t0 + d["dur"], abrir=True)
         t2 = t0 + d["dur"] + d["dt2"]
         ev_falla(tag + "b", d["ub2"], d["tipo2"], d["rf2"], t2, t2 + d["dur2"])
-        et["t_falla2_s"] = "%.4f" % t2
+        et["t_second_event_s"] = "%.4f" % t2
         return t2 + d["dur2"], et
-    if fam in ("F5_CARGA", "F6_TENSION", "F9_MANIOBRA"):
+    if fam in ("F5_LOAD_STRESS", "F6_VOLTAGE_STRESS", "F9_SWITCHING"):
         if d.get("fuera"):
             ev_abrir(tag + "_out", lineas[d["fuera"]], t0)
-        ev_cargas(tag, d["cargas"], d["fac_p"], d["fac_q"], d["pasos"], d["dtp"], t0 + (0.3 if d.get("fuera") else 0.0))
+        ev_cargas(tag, d["cargas"], d["load_p_factor"], d["load_q_factor"], d["pasos"], d["dtp"], t0 + (0.3 if d.get("fuera") else 0.0))
         return t0 + (0.3 if d.get("fuera") else 0.0) + (d["pasos"] - 1) * d["dtp"], et
-    if fam == "F7_FALLA_EN_ESTRES":
-        ev_cargas(tag, d["cargas"], d["fac_p"], d["fac_q"], d["pasos"], d["dtp"], t0)
+    if fam == "F7_FAULT_DURING_STRESS":
+        ev_cargas(tag, d["cargas"], d["load_p_factor"], d["load_q_factor"], d["pasos"], d["dtp"], t0)
         t2 = t0 + (d["pasos"] - 1) * d["dtp"] + 1.0
         ev_falla(tag + "b", d["ub2"], d["tipo2"], d["rf2"], t2, t2 + d["dur2"])
-        et["t_falla2_s"] = "%.4f" % t2
+        et["t_second_event_s"] = "%.4f" % t2
         return t2 + d["dur2"], et
-    if fam == "F8_CONTINGENCIA":
+    if fam == "F8_CONTINGENCY":
         t1 = t0
-        if d["fac_p"] != 1.0:
-            ev_cargas(tag, d["cargas"], d["fac_p"], d["fac_q"], 1, 0.0, t0)
+        if d["load_p_factor"] != 1.0:
+            ev_cargas(tag, d["cargas"], d["load_p_factor"], d["load_q_factor"], 1, 0.0, t0)
             t1 = t0 + 0.5
         ev_abrir(tag + "_c", gens[d["objeto"]] if d["tipo_c"] == "gen" else lineas[d["objeto"]], t1)
         return t1, et
@@ -990,23 +990,24 @@ def armar_eventos(fam, d, t0, tag):
 
 
 def etiquetas(fam, d):
-    clase_ = "falla" if fam in ("F1_FALLA", "F2_Z3_SOSTENIDA", "F4_FALLA_EN_OSC", "F7_FALLA_EN_ESTRES") else "no_falla"
-    e = {"familia": fam, "clase": clase_}
-    u = d.get("ub2") if fam in ("F4_FALLA_EN_OSC", "F7_FALLA_EN_ESTRES") else (d.get("ub") if clase_ == "falla" else None)
+    clase_ = "fault" if fam in ("F1_FAULT", "F2_SUSTAINED_ZONE3_FAULT", "F4_FAULT_DURING_SWING", "F7_FAULT_DURING_STRESS") else "no_fault"
+    e = {"family": fam, "event_class": clase_, "clase": clase_}
+    u = d.get("ub2") if fam in ("F4_FAULT_DURING_SWING", "F7_FAULT_DURING_STRESS") else (d.get("ub") if clase_ == "fault" else None)
     if u is not None:
-        e.update({"falla_ubic": ubic_txt(u), "falla_linea_barra": u[1], "falla_pct": "" if u[2] is None else u[2],
-                  "falla_pct_desde": u[3] or "", "region_DR29": region_dr29(u),
-                  "falla_tipo": d.get("tipo2") or d.get("tipo"), "falla_rf_ohm": d.get("rf2", d.get("rf")),
-                  "falla_dur_s": "%.4f" % d.get("dur2", d.get("dur"))})
-    if fam in ("F3_OSCILACION", "F4_FALLA_EN_OSC"):
-        e.update({"osc_inicio": ubic_txt(d["ub"]), "osc_despeje_ciclos": int(round(d["dur"] / T)), "osc_modo": d["modo"]})
+        e.update({"fault_location": ubic_txt(u), "fault_element": u[1], "fault_position_pct": "" if u[2] is None else u[2],
+                  "fault_position_measured_from": u[3] or "", "region_wrt_DR2p9": region_dr29(u),
+                  "fault_type": d.get("tipo2") or d.get("tipo"), "fault_resistance_ohm": d.get("rf2", d.get("rf")),
+                  "fault_duration_s": "%.4f" % d.get("dur2", d.get("dur"))})
+    if fam in ("F3_SWING", "F4_FAULT_DURING_SWING"):
+        e.update({"swing_initiator_location": ubic_txt(d["ub"]), "swing_initiator_clearing_cycles": int(round(d["dur"] / T)), "swing_initiator_clearing_mode": d["modo"]})
     if "cargas" in d:
-        e.update({"cargas": "+".join(d["cargas"]), "fac_p": d["fac_p"], "fac_q": d["fac_q"],
-                  "pasos": d.get("pasos", 1), "dt_pasos_s": d.get("dtp", 0.0), "linea_fuera": d.get("fuera", "")})
-    if fam == "F8_CONTINGENCIA":
-        e.update({"contingencia": "%s %s" % (d["tipo_c"], d["objeto"])})
-    if fam == "F7_FALLA_EN_ESTRES":
-        e["estres"] = d["estres"]
+        e.update({"loads": "+".join(d["cargas"]), "cargas": "+".join(d["cargas"]), "load_p_factor": d["load_p_factor"], "load_q_factor": d["load_q_factor"],
+                  "stress_steps": d.get("pasos", 1), "pasos": d.get("pasos", 1), "stress_step_interval_s": d.get("dtp", 0.0), "line_out_of_service": d.get("fuera", "")})
+    if fam == "F8_CONTINGENCY":
+        e.update({"contingency": "%s %s" % (d["tipo_c"], d["objeto"])})
+    if fam == "F7_FAULT_DURING_STRESS":
+        e["stress"] = d.get("estres", d.get("stress", ""))
+        e["estres"] = e["stress"]
     return e
 
 
@@ -1021,40 +1022,40 @@ def estabilidad(s, excluir=None):
     for i in range(len(angs)):
         for j in range(i + 1, len(angs)):
             dmax = max(dmax, max(abs(a - b) for a, b in zip(angs[i], angs[j])))
-    return ("inestable" if dmax > 180.0 else "estable"), "%.1f" % dmax
+    return ("unstable" if dmax > 180.0 else "stable"), "%.1f" % dmax
 
 
 # ------------------------------------------------------------- principal
-casos_all = familias("COMPLETO" if PERFIL == "PRUEBA" else PERFIL)
+casos_all = familias("FULL" if PERFIL == "TEST" else PERFIL)
 casos_all = [c for c in casos_all if c[0] in FAMILIAS]
 P("  cases per (variant, wind speed): %d ; per family: %s"
   % (len(casos_all), ", ".join("%s %d" % (f, sum(1 for c in casos_all if c[0] == f)) for f in FAMILIAS)))
 corridas = []
 for var in VARIANTES:
-    for v in (VIENTOS if var != "SIN_PARQUE" else [None]):
-        if PERFIL == "PRUEBA":
+    for v in (VIENTOS if var != "NO_FARM" else [None]):
+        if PERFIL == "TEST":
             if PRUEBA_VARIANTES and var not in PRUEBA_VARIANTES:
                 continue
             sel = [c for c in seleccion_prueba(casos_all) if not PRUEBA_FAMILIAS or c[0] in PRUEBA_FAMILIAS]
             if var == "DFIG" and v == VIENTOS[0]:
                 corridas.append((var, v, sel))
             elif var != "DFIG" and v in (VIENTOS[0], None):
-                corridas.append((var, v, [c for c in sel if c[0] == "F3_OSCILACION"]))
+                corridas.append((var, v, [c for c in sel if c[0] == "F3_SWING"]))
         else:
             corridas.append((var, v, casos_all))
 P("  runs: %s" % " ; ".join("%s %s: %d" % (a, b or "-", len(c)) for a, b, c in corridas))
-IDX = os.path.join(DIR_OUT, "indice_matriz.csv")
+IDX = os.path.join(DIR_OUT, "case_index.csv")
 hechos = set()
 if os.path.isfile(IDX):
     with io.open(IDX, encoding="utf-8") as fh:
         # the cases of an old PRUEBA (1st test of 1-Oct, written in the main folder) do not count as
         # done: they are redone and their new row replaces the old one (the analysis keeps the last one)
-        hechos = set(r["archivo"] for r in csv.DictReader(fh) if r.get("perfil") != "PRUEBA")
-CAMPOS = ["id", "variante", "viento_ms", "familia", "clase", "archivo", "t_evento_s", "t_ultimo_evento_s", "tstop_s",
-          "n_ciclo", "falla_ubic", "falla_linea_barra", "falla_pct", "falla_pct_desde", "region_DR29", "falla_tipo",
-          "falla_rf_ohm", "falla_dur_s", "t_falla2_s", "osc_inicio", "osc_despeje_ciclos", "osc_modo", "osc_estado",
-          "osc_dang_max_deg", "cargas", "fac_p", "fac_q", "pasos", "dt_pasos_s", "linea_fuera", "contingencia", "estres",
-          "crowbar_ms", "errores_emt", "seg_computo", "perfil"]
+        hechos = set(r.get("file", r.get("archivo")) for r in csv.DictReader(fh) if r.get("profile", r.get("perfil")) != "TEST")
+CAMPOS = ["case_id", "source_variant", "wind_speed_ms", "family", "event_class", "file", "t_event_s", "t_last_event_s", "t_stop_s",
+          "samples_per_cycle", "fault_location", "fault_element", "fault_position_pct", "fault_position_measured_from", "region_wrt_DR2p9", "fault_type",
+          "fault_resistance_ohm", "fault_duration_s", "t_second_event_s", "swing_initiator_location", "swing_initiator_clearing_cycles", "swing_initiator_clearing_mode", "stability_state",
+          "max_rotor_angle_separation_deg", "loads", "load_p_factor", "load_q_factor", "stress_steps", "stress_step_interval_s", "line_out_of_service", "contingency", "stress",
+          "crowbar_active_ms", "emt_errors", "compute_time_s", "profile"]
 t_ini = time.time()
 REF_DFIG = {}
 medidas = []          # (family, simulated seconds, computing seconds)
@@ -1119,7 +1120,7 @@ try:
                 largo = es_largo(fam)
                 n_out = 64 if largo else 128
                 if largo:
-                    tstop = t_last + (T_POST if fam in ("F3_OSCILACION", "F5_CARGA", "F6_TENSION", "F8_CONTINGENCIA") else 0.3)
+                    tstop = t_last + (T_POST if fam in ("F3_SWING", "F5_LOAD_STRESS", "F6_VOLTAGE_STRESS", "F8_CONTINGENCY") else 0.3)
                     t_a, t_b = t0 - 0.1, tstop
                 else:
                     tstop = t0 + 7.8 * T + 0.002
@@ -1140,20 +1141,20 @@ try:
                 os.makedirs(os.path.join(DIR_OUT, ctx, fam), exist_ok=True)
                 with gzip.open(os.path.join(DIR_OUT, rel), "wt", encoding="utf-8", newline="") as fh:
                     w = csv.writer(fh)
-                    w.writerow(["t_ciclos"] + cols)
+                    w.writerow(["t_cycles"] + cols)
                     for j in range(len(grid)):
                         w.writerow(["%.5f" % ((grid[j] - t0) / T)] + ["%.6g" % col[j] for col in datos])
                 et = etiquetas(fam, d)
                 et.update(et_extra)
-                if fam in ("F3_OSCILACION", "F4_FALLA_EN_OSC", "F8_CONTINGENCIA"):
-                    et["osc_estado"], et["osc_dang_max_deg"] = estabilidad(
+                if fam in ("F3_SWING", "F4_FAULT_DURING_SWING", "F8_CONTINGENCY"):
+                    et["stability_state"], et["max_rotor_angle_separation_deg"] = estabilidad(
                         s, d.get("objeto") if d.get("tipo_c") == "gen" else None)
                 on = [a for a, b in zip(s["t"], s.get("bypass") or []) if b is not None and b > 0.5]
                 seg = time.time() - t_c
-                fila = {"id": idc, "variante": var, "viento_ms": v or "", "archivo": rel, "t_evento_s": "%.4f" % t0,
-                        "t_ultimo_evento_s": "%.4f" % t_last, "tstop_s": "%.4f" % tstop, "n_ciclo": n_out,
-                        "crowbar_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t0), 1000 * (on[-1] - t0)),
-                        "errores_emt": len(rc[3]), "seg_computo": "%.1f" % seg, "perfil": PERFIL}
+                fila = {"case_id": idc, "id": idc, "source_variant": var, "wind_speed_ms": v or "", "file": rel, "archivo": rel, "t_event_s": "%.4f" % t0,
+                        "t_last_event_s": "%.4f" % t_last, "t_stop_s": "%.4f" % tstop, "samples_per_cycle": n_out,
+                        "crowbar_active_ms": "" if not on else "%.1f-%.1f" % (1000 * (on[0] - t0), 1000 * (on[-1] - t0)),
+                        "emt_errors": len(rc[3]), "compute_time_s": "%.1f" % seg, "profile": PERFIL}
                 fila.update(et)
                 nuevo = not os.path.isfile(IDX)
                 with io.open(IDX, "a", newline="", encoding="utf-8") as fh:
@@ -1164,7 +1165,7 @@ try:
                 medidas.append((fam, tstop, seg))
                 n_ok += 1
                 chk = ""
-                if fam in ("F5_CARGA", "F6_TENSION", "F7_FALLA_EN_ESTRES", "F9_MANIOBRA", "F8_CONTINGENCIA") and s.get("G1_P"):
+                if fam in ("F5_LOAD_STRESS", "F6_VOLTAGE_STRESS", "F7_FAULT_DURING_STRESS", "F9_SWITCHING", "F8_CONTINGENCY") and s.get("G1_P"):
                     def _vr(t_):
                         w_ = [v_ for t2, v_ in zip(s["t"], s["V4_a"]) if t_ - T <= t2 < t_]
                         return math.sqrt(sum(x * x for x in w_) / max(1, len(w_)))
@@ -1172,9 +1173,9 @@ try:
                     k0 = ip[-1] if ip else 0
                     chk = " ; G1 P %.1f -> %.1f MW, V4 %.1f -> %.1f kV" % (s["G1_P"][k0], s["G1_P"][-1], _vr(t0 - 0.02), _vr(s["t"][-1]))
                 P("  %-9s %-40s %5.2f s sim ; %5.1f s (EMT %.0f + reading %.0f) ; %s%s%s%s" % (
-                    ctx, idc, tstop, seg, t_s1 - t_s0, t_s2 - t_s1, et.get("osc_estado", ""),
-                    (" dang %s" % et.get("osc_dang_max_deg")) if et.get("osc_dang_max_deg") else "",
-                    (" ; crowbar %s" % fila["crowbar_ms"]) if fila["crowbar_ms"] else "", chk))
+                    ctx, idc, tstop, seg, t_s1 - t_s0, t_s2 - t_s1, et.get("stability_state", ""),
+                    (" dang %s" % et.get("max_rotor_angle_separation_deg")) if et.get("max_rotor_angle_separation_deg") else "",
+                    (" ; crowbar %s" % fila["crowbar_active_ms"]) if fila["crowbar_active_ms"] else "", chk))
             except Exception as exc:
                 n_err += 1
                 borrar_eventos()
@@ -1219,16 +1220,16 @@ finally:
     P("END: %d new cases, %d with problems, %.0f s. Restored: DFIG outserv %s pgini %s ; T WF outserv %s ; Z3MAT_ objects deleted %s"
       % (n_ok, n_err, time.time() - t_ini, leer(asm, "outserv"), fmt_n(leer(asm, "pgini")), leer(twf, "outserv"),
          not (list(prj.GetContents("Z3MAT_*", 1) or []))))
-    if PERFIL == "PRUEBA" and medidas:
+    if PERFIL == "TEST" and medidas:
         # estimate: computing seconds per simulated second, per family ; extrapolates REDUCIDO and COMPLETO
         tasa = {}
         for fam, tsim, seg in medidas:
             tasa.setdefault(fam, []).append(seg / max(tsim, 1e-3))
         t_med = sum(seg for _, _, seg in medidas) / sum(t for _, t, _ in medidas)
         lin = ["ESTIMATE (PRUEBA of %s): %.1f computing s per simulated s on average" % (time.strftime("%Y-%m-%d %H:%M"), t_med)]
-        for perf in ("REDUCIDO", "COMPLETO"):
+        for perf in ("REDUCED", "FULL"):
             cs = [c for c in familias(perf) if c[0] in FAMILIAS]
-            n_corr = sum(1 for var in VARIANTES for _ in (VIENTOS if var != "SIN_PARQUE" else [None]))
+            n_corr = sum(1 for var in VARIANTES for _ in (VIENTOS if var != "NO_FARM" else [None]))
             horas = 0.0
             det = []
             for fam in FAMILIAS:
@@ -1239,10 +1240,10 @@ finally:
                 det.append("%s %d x %d = %.1f h%s" % (fam, len(cf), n_corr, h, "" if fam in tasa else "*"))
             lin.append("  %s: %d cases x %d (variant, wind speed) = %d runs ; ~%.1f h" % (perf, len(cs), n_corr, len(cs) * n_corr, horas))
             lin.append("     " + " ; ".join(det))
-        lin.append("  (* = rate of the 1st test ; that of SYNC_EQ and SIN_PARQUE is assumed equal to that of the DFIG)")
+        lin.append("  (* = rate of the 1st test ; that of SYNC_EQ and NO_FARM is assumed equal to that of the DFIG)")
         for l_ in lin:
             P(l_)
-        with io.open(os.path.join(DIR_EST, "estimacion_tiempos.txt"), "a", encoding="utf-8") as fh:
+        with io.open(os.path.join(DIR_EST, "time_estimate.txt"), "a", encoding="utf-8") as fh:
             fh.write("\n".join(lin) + "\n")
     P("See the log generate_event_matrix.txt.")
     _f.close()

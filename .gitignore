@@ -23,11 +23,17 @@ respaldo_*.json
 
 # --- output folders of the scripts
 piloto_ninebus/
+reference_pilot/
 matriz_z3_ninebus/
+campaign_base/
 matriz_z3_ninebus_red/
+campaign_networks/
 rx_matriz_z3/
+relay_results_base/
 rx_matriz_z3_ninebus_red/
+relay_results_networks/
 rx_piloto/
+relay_results_pilot/
 comparacion_bera/
 crowbar_ninebus/
 emt_ninebus/
@@ -36,8 +42,10 @@ explorar_windfarm/
 english_index/
 wind farm data/
 certificacion/
+verification_runs/
 convergencia_*/
 validacion_eventos*/
+*executed*.ipynb
 
 # --- python / jupyter / editors
 __pycache__/

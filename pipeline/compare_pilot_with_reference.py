@@ -13,7 +13,7 @@ and computes with a one-cycle DFT (128 samples) over fault cycles 1 to 6:
   (normalized by the pre-fault peak) and the error of each one (the same criterion as
   the whole fitting: mean |model - Bera| / max(mean Bera, 0.5)).
 
-OUTPUTS (folder comparacion_bera next to the script)
+OUTPUTS (folder reference_comparison next to the script)
   tabla_casos.csv            one row per case: values of the model, of Bera and errors
   tabla_resumen_ubicacion.csv  by wind speed and location (means)
   tabla_resumen_grupo.csv      by wind speed, region (inversa/interna/directa) and fault group
@@ -30,17 +30,18 @@ HOW TO RUN
 import os, io, sys, math
 import numpy as np
 import pandas as pd
+import labels
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-CARPETA = os.path.join(AQUI, "piloto_ninebus")
+CARPETA = os.path.join(AQUI, "reference_pilot")
 RAIZ_DATASET = r"D:\Dataset\wind farm data\wind farm data"
-SALIDA = os.path.join(AQUI, "comparacion_bera")
+SALIDA = os.path.join(AQUI, "reference_comparison")
 I_BASE = 200.0 / (math.sqrt(3) * 230.0)
 SOLO_K0 = not (len(sys.argv) > 1 and sys.argv[1] == "todos")
 GRUPO = {"ag": "1F-T", "bg": "1F-T", "cg": "1F-T", "ab": "2F", "bc": "2F", "ac": "2F",
          "abg": "2F-T", "bcg": "2F-T", "acg": "2F-T", "abcg": "3F"}
-REGION = {1: "inversa", 2: "inversa", 3: "inversa", 4: "interna", 5: "interna", 6: "directa", 7: "directa",
-          8: "directa"}
+REGION = {1: "reverse", 2: "reverse", 3: "reverse", 4: "internal", 5: "internal", 6: "forward", 7: "forward",
+          8: "forward"}
 TIPOS = ["ag", "bg", "cg", "ab", "bc", "ac", "abg", "bcg", "acg", "abcg"]
 A = np.exp(2j * np.pi / 3)
 E = np.exp(-2j * np.pi * np.arange(128) / 128)
@@ -72,7 +73,7 @@ def err(m, b):
     return 100.0 * np.mean(np.abs(m - b)) / max(np.mean(b), 0.5)
 
 
-idx = pd.read_csv(os.path.join(CARPETA, "indice_piloto.csv")).drop_duplicates("id", keep="last")
+idx = pd.read_csv(os.path.join(CARPETA, "pilot_index.csv")).drop_duplicates("id", keep="last")
 if SOLO_K0:
     idx = idx[idx.k == 0]
 P("COMPARISON MODEL (Nine-bus EMT, 50 Hz) vs ORIGINAL BERA DATASET (CTw)")
@@ -80,25 +81,25 @@ P("cases in the index: %d (%s)" % (len(idx), "only k = 0" if SOLO_K0 else "all k
 filas, ondas, ciclos_guard = [], {}, {}
 for _, r in idx.iterrows():
     f_mod = os.path.join(CARPETA, r["csv"])
-    f_ds = os.path.join(RAIZ_DATASET, str(r["archivo_dataset"]).replace("\\", os.sep))
+    f_ds = os.path.join(RAIZ_DATASET, str(r["reference_file"]).replace("\\", os.sep))
     if not (os.path.isfile(f_mod) and os.path.isfile(f_ds)):
         continue
     D = pd.read_csv(f_mod)
     Xm = D[["Iw_a", "Iw_b", "Iw_c"]].values / I_BASE
-    em = int(np.argmax(D["t_ciclos"].values >= 0))
+    em = int(np.argmax(D[labels.waveform_time_column(D)].values >= 0))
     Xb = np.loadtxt(f_ds, delimiter=",")
     eb = int(round((100.0 + 3.33333 * int(r["k"])) * 7.68))     # fault sample in the dataset (7680 Hz)
     pm, cm, km = metricas(Xm, em)
     pb, cb, kb = metricas(Xb, eb)
-    fila = {"id": r["id"], "viento": int(r["viento_ms"]), "ubicacion": int(r["ubicacion"]), "tipo": r["tipo"],
-            "k": int(r["k"]), "grupo": GRUPO[r["tipo"]], "region": REGION[int(r["ubicacion"])],
-            "crowbar_ms": r.get("crowbar_ms", ""), "I1pre_mod_pu": pm, "I1pre_bera_pu": pb}
+    fila = {"id": r["id"], "viento": int(r["wind_speed_ms"]), "location": int(r["location"]), "tipo": r["tipo"],
+            "k": int(r["k"]), "grupo": GRUPO[r["tipo"]], "region": REGION[int(r["location"])],
+            "crowbar_active_ms": r.get("crowbar_active_ms", ""), "I1pre_mod_pu": pm, "I1pre_bera_pu": pb}
     for j, n in enumerate(("I1", "I2", "I0")):
         fila["%s_mod" % n] = cm[:, j].mean()
         fila["%s_bera" % n] = cb[:, j].mean()
         fila["err_%s_pct" % n] = err(cm[:, j], cb[:, j])
     fila["pico_mod"], fila["pico_bera"] = km, kb
-    fila["err_pico_pct"] = 100.0 * (km - kb) / kb
+    fila["err_peak_pct"] = 100.0 * (km - kb) / kb
     filas.append(fila)
     ciclos_guard[r["id"]] = (cm[:, 0], cb[:, 0])
     ondas[r["id"]] = (Xm[em - 256:em + 128 * 7], Xb[eb - 256:eb + 128 * 7])
@@ -114,11 +115,11 @@ pd.set_option("display.max_columns", 30)
 pd.set_option("display.float_format", lambda x: "%.2f" % x)
 col = ["I1_mod", "I1_bera", "err_I1_pct", "I2_mod", "I2_bera", "err_I2_pct", "I0_mod", "I0_bera", "err_I0_pct",
        "pico_mod", "pico_bera"]
-R1 = T.groupby(["viento", "ubicacion"])[col].mean()
-R1.insert(0, "casos", T.groupby(["viento", "ubicacion"]).size())
+R1 = T.groupby(["viento", "location"])[col].mean()
+R1.insert(0, "cases", T.groupby(["viento", "location"]).size())
 R1.to_csv(os.path.join(SALIDA, "tabla_resumen_ubicacion.csv"), float_format="%.3f")
 R2 = T.groupby(["viento", "region", "grupo"])[col].mean()
-R2.insert(0, "casos", T.groupby(["viento", "region", "grupo"]).size())
+R2.insert(0, "cases", T.groupby(["viento", "region", "grupo"]).size())
 R2.to_csv(os.path.join(SALIDA, "tabla_resumen_grupo.csv"), float_format="%.3f")
 P("")
 P("Pre-fault |I1| at CTw (pu): model %s ; Bera %s" % (
@@ -165,7 +166,7 @@ try:
     # 2. |I1| and |I2| by location
     fig, axs = plt.subplots(2, len(vientos), figsize=(4.2 * len(vientos), 6.5), squeeze=False)
     for j, v in enumerate(vientos):
-        g = T[T.viento == v].groupby("ubicacion")[["I1_mod", "I1_bera", "I2_mod", "I2_bera"]].mean()
+        g = T[T.viento == v].groupby("location")[["I1_mod", "I1_bera", "I2_mod", "I2_bera"]].mean()
         x = np.arange(len(g))
         for i, n in enumerate(("I1", "I2")):
             ax = axs[i][j]
@@ -174,7 +175,7 @@ try:
             ax.set_xticks(x)
             ax.set_xticklabels(["%d" % u for u in g.index], fontsize=8)
             ax.set_title("%d m/s: |%s| during fault / pre-fault |I1|" % (v, n), fontsize=9)
-            ax.set_xlabel("ubicacion", fontsize=8)
+            ax.set_xlabel("location", fontsize=8)
             if j == 0:
                 ax.legend(fontsize=7)
     fig.tight_layout()

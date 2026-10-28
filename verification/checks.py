@@ -144,6 +144,36 @@ def _f(x, default=np.nan):
         return default
 
 
+
+def sha256_normalizado(p: Path) -> str:
+    """Computes SHA-256 ignoring Windows/Unix CRLF vs LF line ending differences in text files."""
+    try:
+        b = p.read_bytes()
+        return hashlib.sha256(b.replace(b"\r\n", b"\n")).hexdigest()
+    except Exception:
+        return sha256(p)
+
+
+class PopulationDict(dict):
+    """Dictionary holding English canonical population counts with transparent Spanish aliases."""
+    _ALIASES = {
+        "esperados": "expected",
+        "evaluados": "evaluated",
+        "aprobados": "passed",
+        "fallidos": "failed",
+        "no_disponibles": "not_available",
+        "excluidos": "excluded",
+    }
+    def __getitem__(self, key):
+        if key in self._ALIASES and key not in self:
+            return super().__getitem__(self._ALIASES[key])
+        return super().__getitem__(key)
+    def get(self, key, default=None):
+        if key in self._ALIASES and key not in self:
+            return super().get(self._ALIASES[key], default)
+        return super().get(key, default)
+
+
 def poblacion(esperados=None, evaluados=None, aprobados=None, fallidos=None, no_disponibles=None, excluidos=None, **kwargs):
     expected = kwargs.get("expected", esperados)
     evaluated = kwargs.get("evaluated", evaluados)
@@ -151,10 +181,8 @@ def poblacion(esperados=None, evaluados=None, aprobados=None, fallidos=None, no_
     failed = kwargs.get("failed", fallidos)
     not_available = kwargs.get("not_available", no_disponibles)
     excluded = kwargs.get("excluded", excluidos)
-    return dict(expected=expected, evaluated=evaluated, passed=passed, failed=failed,
-                not_available=not_available, excluded=excluded,
-                esperados=expected, evaluados=evaluated, aprobados=passed, fallidos=failed,
-                no_disponibles=not_available, excluidos=excluded)
+    return PopulationDict(expected=expected, evaluated=evaluated, passed=passed, failed=failed,
+                          not_available=not_available, excluded=excluded)
 
 
 def resultado(puerta, titulo, estado, criterio, res, evidencia=None, notas="", pob=None):
@@ -296,7 +324,8 @@ def canales_requeridos(ns, variante: str, exentos: dict) -> list:
     """Exact inventory of the V/I channels each waveform must have (from the analyzer topology)."""
     pref = sorted({v[0] for v in ns["RELES2"].values()} | {v[1] for v in ns["RELES2"].values()})
     cols = [f"{p}_{f}" for p in pref for f in "abc"]
-    pats = exentos.get(variante, [])
+    v_norm = labels.translate_component(variante)
+    pats = exentos.get(variante, exentos.get(v_norm, exentos.get(labels.ES.get(variante, ""), [])))
     return [c for c in cols if not any(fnmatch.fnmatch(c, q) for q in pats)]
 
 
@@ -428,13 +457,20 @@ def decidir_g2(brutos: dict, idxs: dict, c: dict, existe=lambda red, a: True):
             problemas.append(f"{red}: {contradictorias} files with repeated rows of contradictory design")
         # exact product of the design: each id in all the declared contexts
         ctx_esp = set(c["contextos"][red])
-        ctx = idx["source_variant"] + "_" + idx["wind_speed_ms"]
+        w_norm = idx["wind_speed_ms"].fillna("").astype(str).str.strip()
+        ctx_raw = idx["source_variant"] + "_" + w_norm
+        has_trailing = any(x.endswith("_") for x in ctx_esp)
+        if has_trailing:
+            ctx = ctx_raw
+        else:
+            ctx = idx["source_variant"] + np.where(w_norm != "", "_" + w_norm, "")
         ids = idx["case_id"].unique()
         if c["definiciones"].get(red) is not None and len(ids) != c["definiciones"][red]:
             problemas.append(f"{red}: {len(ids)} definitions (expected {c['definiciones'][red]})")
         pres = set(zip(idx["case_id"], ctx))
-        faltan = [(i, x) for i in ids for x in ctx_esp if (i, x) not in pres]
-        sobran = sorted(set(ctx) - ctx_esp)
+        pres_alt = set(zip(idx["case_id"], ctx_raw if not has_trailing else idx["source_variant"] + np.where(w_norm != "", "_" + w_norm, "")))
+        faltan = [(i, x) for i in ids for x in ctx_esp if (i, x) not in pres and (i, x) not in pres_alt and (i, x.rstrip("_")) not in pres]
+        sobran = sorted(set(x for x in ctx if x not in ctx_esp and (x + "_" not in ctx_esp and x.rstrip("_") not in ctx_esp)))
         if faltan:
             problemas.append(f"{red}: {len(faltan)} id×context combinations missing (e.g. {faltan[:3]})")
         if sobran:
@@ -555,14 +591,17 @@ def g10_orientacion(ns, D, nc, tr, mp, c10):
         I1a, I1b = _seq(_fasores(ns, D, ia, nc), 1)[mp], _seq(_fasores(ns, D, ib, nc), 1)[mp]
         imax = float(np.nanmedian(np.maximum(np.abs(I1a), np.abs(I1b))))
         if not np.isfinite(imax) or imax < c10["a_corriente_min_kA"]:
-            out.append(dict(linea=ln, estado="sin_carga", imax_kA=imax))
+            out.append(dict(linea=ln, line=ln, estado="sin_carga", state="sin_carga", imax_kA=imax))
             continue
         res = np.abs(I1a + I1b - 1j * B / 2 * (V1a + V1b)) / np.maximum(np.abs(I1a), np.abs(I1b))
         Sa, Sb = 3 * V1a * np.conj(I1a), 3 * V1b * np.conj(I1b)
         perd = (Sa.real + Sb.real) / np.maximum(np.abs(Sa.real), np.abs(Sb.real))
-        out.append(dict(linea=ln, estado="evaluated", imax_kA=imax, residuo_frac=float(np.nanmedian(res)),
-                        perdidas_frac=float(np.nanmedian(perd)), P_a_MW=float(np.nanmedian(Sa.real)),
-                        P_b_MW=float(np.nanmedian(Sb.real))))
+        res_f = float(np.nanmedian(res))
+        perd_f = float(np.nanmedian(perd))
+        out.append(dict(linea=ln, line=ln, estado="evaluated", state="evaluated", imax_kA=imax,
+                        residuo_frac=res_f, residual_frac=res_f,
+                        perdidas_frac=perd_f, losses_frac=perd_f,
+                        P_a_MW=float(np.nanmedian(Sa.real)), P_b_MW=float(np.nanmedian(Sb.real))))
     return out
 
 
@@ -571,14 +610,16 @@ def g10_localizacion(ns, D, nc, tr, ventanas, r):
     out = []
     for w in ventanas:
         nombre, ta, tb, fl = w[0], w[1], w[2], w[5]
-        if nombre not in ("falla", "fault_initiator") or not fl or fl[0] != "lin" or ta is None or tb is None:
+        if nombre not in ("falla", "fault", "fault_initiator", "falla_ini") or not fl or fl[0] != "lin" or ta is None or tb is None:
             continue
         ln = fl[1]
         a, b, va, vb, ia, ib = ns["TOPO"][ln]
-        tipo = r["fault_type"] if nombre == "falla" else "abcg"
-        clave = dict(ventana=nombre, linea=ln, m_etiqueta=float(fl[2]), tipo=tipo)
+        tipo = r.get("fault_type", r.get("falla_tipo", "")) if nombre in ("falla", "fault") else "abcg"
+        nom_norm = "fault" if nombre in ("falla", "fault") else "fault_initiator"
+        clave = dict(ventana=nom_norm, window=nom_norm, linea=ln, line=ln,
+                     m_etiqueta=float(fl[2]), m_label=float(fl[2]), tipo=tipo, fault_type=tipo)
         if not all(f"{p}_{f}" in D for p in (va, vb, ia, ib) for f in "abc"):
-            out.append(dict(clave, estado="not_available", motivo="channels"))
+            out.append(dict(clave, estado="not_available", state="not_available", motivo="channels", reason="channels"))
             continue
         k = 1 if ns["normal"](tipo) == "abc" else 2
         Vs, Vr = _seq(_fasores(ns, D, va, nc), k), _seq(_fasores(ns, D, vb, nc), k)
@@ -588,10 +629,11 @@ def g10_localizacion(ns, D, nc, tr, ventanas, r):
             m = ((Vs - Vr + z * Ir) / (z * (Is + Ir))).real
         mw = (tr >= ta + 2.0) & (tr < tb - 0.5) & np.isfinite(m)
         if mw.sum() < 8:
-            out.append(dict(clave, estado="not_available", motivo=f"{int(mw.sum())} samples"))
+            out.append(dict(clave, estado="not_available", state="not_available", motivo=f"{int(mw.sum())} samples", reason=f"{int(mw.sum())} samples"))
             continue
         me = float(np.median(m[mw]))
-        out.append(dict(clave, estado="evaluated", secuencia=k, m_est=me, err_frac=abs(me - float(fl[2])),
+        out.append(dict(clave, estado="evaluated", state="evaluated", secuencia=k, sequence=k,
+                        m_est=me, err_frac=abs(me - float(fl[2])),
                         m_iqr=float(np.subtract(*np.percentile(m[mw], [75, 25])))))
     return out
 
@@ -603,6 +645,7 @@ def g10_trafo(ns, D, nc, tr, r, fl, dur_c):
         return out
     mw = (tr >= 2.0) & (tr < dur_c - 0.5)
     cache = {}
+    tipo_f = r.get("fault_type", r.get("falla_tipo", ""))
     for rele in ("DR2'9", "R9-2'"):
         vv, ii, *_r = ns["RELES2"][rele]
         if not all(f"{p}_{f}" in D for p in (vv, ii) for f in "abc"):
@@ -614,8 +657,9 @@ def g10_trafo(ns, D, nc, tr, r, fl, dur_c):
             continue
         zmin = min(fin.values())
         responden = sorted(k for k, v in fin.items() if v <= 1.1 * zmin)
-        etiqueta = ns["LAZOS"].get(r["fault_type"], [])
-        out.append(dict(rele=rele, barra=fl[1], tipo=r["fault_type"], lazos_etiqueta=",".join(etiqueta),
+        etiqueta = ns["LAZOS"].get(tipo_f, [])
+        out.append(dict(rele=rele, relay=rele, barra=fl[1], bus=fl[1], tipo=tipo_f, fault_type=tipo_f,
+                        lazos_etiqueta=",".join(etiqueta),
                         lazos_responden=",".join(responden),
                         etiqueta_incluye_respuesta=bool(set(etiqueta) & set(responden)),
                         Z_min_ohm=zmin, Z_etiqueta_ohm=float(np.nanmin([mag.get(l, np.nan) for l in etiqueta]))
@@ -976,8 +1020,8 @@ def decidir_g3(W: pd.DataFrame, esperado: set, c: dict, es_muestra: bool):
     faltan, sobran = esperado - evaluados, evaluados - esperado
     cl_col = "event_class" if "event_class" in W.columns else "clase"
     fallas = W[W[cl_col].isin(["fault", "falla"])]
-    verif = fallas[ph_st.isin(["match", "mismatch", "coincide", "no_coincide"])]
-    pct = 100 * ph_st[verif.index].isin(["match", "coincide"]).mean() if len(verif) else np.nan
+    verif = fallas[ph_st.loc[fallas.index].isin(["match", "mismatch", "coincide", "no_coincide"])]
+    pct = 100 * ph_st.loc[verif.index].isin(["match", "coincide"]).mean() if len(verif) else np.nan
     malo_fila = np.logical_or.reduce([v.values for v in malos.values()]) if len(W) else np.array([], bool)
     problemas = [k for k, v in conteo.items() if v]
     if len(fallas) and not len(verif):
@@ -1791,11 +1835,29 @@ def g10_eventos_y_medida(cfg: Config, crit: dict, W: pd.DataFrame, idxs: dict):
             for x in (json.loads(v) if isinstance(v, str) and v else []):
                 dest.append(dict(base, **x))
     A, B, Dd = pd.DataFrame(fa), pd.DataFrame(fb), pd.DataFrame(fd)
-    for D_, cols in ((A, ["estado", "residual_frac", "losses_frac"]), (B, ["estado", "err_frac", "ventana"])):
+    if len(A):
+        alias_bidireccional(A)
+        if "residual_frac" not in A.columns and "residuo_frac" in A.columns:
+            A["residual_frac"] = A["residuo_frac"]
+        if "losses_frac" not in A.columns and "perdidas_frac" in A.columns:
+            A["losses_frac"] = A["perdidas_frac"]
+        if "residuo_frac" not in A.columns and "residual_frac" in A.columns:
+            A["residuo_frac"] = A["residual_frac"]
+        if "perdidas_frac" not in A.columns and "losses_frac" in A.columns:
+            A["perdidas_frac"] = A["losses_frac"]
+    if len(B):
+        alias_bidireccional(B)
+        if "window" in B.columns and "ventana" not in B.columns:
+            B["ventana"] = B["window"]
+        if "ventana" in B.columns and "window" not in B.columns:
+            B["window"] = B["ventana"]
+    for D_, cols in ((A, ["estado", "residual_frac", "losses_frac", "residuo_frac", "perdidas_frac"]),
+                     (B, ["estado", "err_frac", "ventana", "window"])):
         for col in cols:
             if col not in D_:
                 D_[col] = pd.Series(dtype=object)
-    sel = set(zip(W.red, W.archivo))
+    sel = set(zip(W.red if "red" in W.columns else W.network_variant,
+                  W.archivo if "archivo" in W.columns else W.file))
     esp_b = {k for k in esperados_g10b(ns, idxs) if (k[0], k[1]) in sel or not cfg.es_muestra}
     estado, prob, pob = decidir_g10(A, B, esp_b, c, cfg.es_muestra)
     oa, ob, od = (cfg.salida / n for n in ("G10a_orientacion.csv", "G10b_localizacion.csv", "G10d_trafo.csv"))
@@ -1805,9 +1867,11 @@ def g10_eventos_y_medida(cfg: Config, crit: dict, W: pd.DataFrame, idxs: dict):
     res = dict(problemas=prob)
     if len(A) and (A.estado == "evaluated").any():
         e = A[A.estado == "evaluated"]
-        res["a_por_linea"] = (e.groupby("linea").agg(n=("residual_frac", "size"),
-                                                    residuo_max=("residual_frac", "max"),
-                                                    perdidas_min=("losses_frac", "min")).round(4)
+        res_col = "residual_frac" if "residual_frac" in e.columns and e["residual_frac"].notna().any() else "residuo_frac"
+        loss_col = "losses_frac" if "losses_frac" in e.columns and e["losses_frac"].notna().any() else "perdidas_frac"
+        res["a_por_linea"] = (e.groupby("linea").agg(n=(res_col, "size"),
+                                                    residuo_max=(res_col, "max"),
+                                                    perdidas_min=(loss_col, "min")).round(4)
                               .reset_index().to_dict("records"))
     if len(B) and (B.estado == "evaluated").any():
         e = B[B.estado == "evaluated"].copy()
@@ -1842,7 +1906,9 @@ def esperados_g11(c: dict) -> set:
 
 def tipo_esperado_g11(c: dict, variante: str, caso: str, tipo: str) -> str:
     loc = caso.split("_")[1]
-    if [variante, loc] in [list(x) for x in c["b_sin_corriente_esperada"]]:
+    sin_corr = [list(x) for x in c.get("b_sin_corriente_esperada", c.get("b_no_expected_current", []))]
+    v_norm = labels.translate_component(variante)
+    if [variante, loc] in sin_corr or [v_norm, loc] in sin_corr or (v_norm == "NO_FARM" and (["SIN_PARQUE", loc] in sin_corr or ["NO_FARM", loc] in sin_corr)):
         return "sin_corriente"
     return VU.tipo_comparable(tipo)
 
@@ -1938,50 +2004,90 @@ def decidir_g11(F: pd.DataFrame, esperados: set):
 
 
 def g11_resimulacion(cfg: Config, crit: dict):
-    c = crit["G11_resimulacion_eventos"]
-    carp = cfg.dataset / c["carpeta"]
-    idx = carp / "event_index.csv"
+    c = crit.get("G11_event_resimulation", crit.get("G11_resimulacion_eventos", {}))
+    carp_cand = [
+        cfg.dataset / c.get("folder", "certificacion/validacion_eventos"),
+        cfg.dataset / c.get("carpeta", "certificacion/validacion_eventos"),
+        cfg.dataset / "certificacion" / "event_resimulation",
+        cfg.dataset / "certificacion" / "validacion_eventos",
+    ]
+    carp = next((p for p in carp_cand if p.exists()), carp_cand[0])
+    idx = labels.find(carp, "event_index.csv", "indice_eventos.csv")
     esperados = esperados_g11(c)
+    tol_rel = c.get("c_repro_tol_rel", c.get("c_repro_rel_tol", 0.001))
+    tol_d = c.get("d_tol_rel", c.get("d_rel_tol", 0.05))
     criterio = ("(a) events read back = requested; (b) type observed by KCL = label (NO_FARM loc1/loc2: "
                 "no current); (c) all required V/I channels present and finite in both, same grid, and reproduction max|Δ| <= %g·max|x| in the common columns; "
                 "(d, diagnostic) smallest |Z| of LAZOS[tipo] <= %g × smallest of the six loops in the relays of the "
-                "faulted line" % (c["c_repro_tol_rel"], 1 + c["d_tol_rel"]))
+                "faulted line" % (tol_rel, 1 + tol_d))
     if not idx.exists():
         estado, prob = decidir_g11(None, esperados)
         return resultado("G11", "Event re-simulation (read-back, KCL, reproduction, loops)", estado, criterio,
-                         dict(problemas=prob), [], pob=poblacion(len(esperados), 0, 0, 0, len(esperados)))
+                         dict(problemas=prob), [], pob=poblacion(len(esperados), 0, 0, 0, len(esperados))), pd.DataFrame()
     ns = cargar_definiciones(cfg.codigo_rele)
     I = pd.read_csv(idx, dtype=str, keep_default_na=False)
-    informativos = [tuple(x) for x in c["d_informativo"]]
-    c3_exentos = crit["G3_sanidad"].get("canales_exentos", {})
+    informativos = [tuple(x) for x in c.get("d_informativo", c.get("d_informative", []))]
+    c3_exentos = crit.get("G3_sanity", crit.get("G3_sanidad", {})).get("canales_exentos", {})
     filas, lazos = [], []
     for r in I.to_dict("records"):
-        f = dict(caso=r["id"], ctx=r["context"], variante=r["source_variant"], tipo=r["tipo_etiqueta"],
-                 tipo_observado=r["observed_type"])
+        caso = r.get("id", r.get("case_id"))
+        raw_ctx = r.get("ctx", r.get("context"))
+        ctx = labels.translate_component(raw_ctx)
+        raw_var = r.get("variante", r.get("source_variant"))
+        variante = labels.translate_component(raw_var)
+        tipo = r.get("tipo_etiqueta", r.get("label_type"))
+        tipo_obs = r.get("tipo_observado", r.get("observed_type"))
+        f = dict(caso=caso, case_id=caso, ctx=ctx, context=ctx, variante=variante, source_variant=variante,
+                 tipo=tipo, label_type=tipo, tipo_observado=tipo_obs, observed_type=tipo_obs)
         try:
-            ev = json.loads(r["eventos_leidos"])
-            mal = VU.comparar_evento(ev["expected"], ev["falla"], ev["despeje"], ev.get("ruta_objeto"))
+            ev = json.loads(r.get("eventos_leidos", r.get("read_events", "{}")))
+            esp = ev.get("expected", ev.get("esperado"))
+            sc = ev.get("fault", ev.get("falla"))
+            clr = ev.get("clearance", ev.get("despeje"))
+            obj = ev.get("object_path", ev.get("ruta_objeto"))
+            mal = VU.comparar_evento(esp, sc, clr, obj)
         except Exception as e:
             mal = [f"unreadable record: {e!r}"]
         f["a_ok"], f["a_detail"] = not mal, "; ".join(mal)
-        f["expected_type"] = tipo_esperado_g11(c, r["source_variant"], r["id"], r["tipo_etiqueta"])
-        f["b_ok"] = VU.tipo_comparable(r["observed_type"]) == f["expected_type"]
-        nuevo = carp / r["archivo"].replace("\\", "/")
-        publ = cfg.redes["BASE"] / r["archivo"].replace("\\", "/")
+        f["a_detalle"] = f["a_detail"]
+        f["expected_type"] = tipo_esperado_g11(c, raw_var, caso, tipo)
+        f["tipo_esperado"] = f["expected_type"]
+        f["b_ok"] = VU.tipo_comparable(tipo_obs) == f["expected_type"]
+        
+        arch = r.get("archivo", r.get("file", "")).replace("\\", "/")
+        nuevo = carp / arch
+        if not nuevo.exists():
+            nuevo = carp / labels.translate_path(arch, target="es").replace("\\", "/")
+            if not nuevo.exists():
+                nuevo = carp / labels.translate_path(arch, target="en").replace("\\", "/")
+                
+        publ = cfg.redes["BASE"] / arch
+        if not publ.exists():
+            publ = cfg.redes["BASE"] / labels.translate_path(arch, target="en").replace("\\", "/")
+            if not publ.exists():
+                publ = cfg.redes["BASE"] / labels.translate_path(arch, target="es").replace("\\", "/")
+                
         B = pd.read_csv(nuevo) if nuevo.exists() else None
         A = pd.read_csv(publ) if publ.exists() else None
-        req = canales_requeridos(ns, r["source_variant"], c3_exentos)
-        f["c_max_rel_diff"], f["c_column"] = reproduccion_g11(A, B, req)
-        f["c_ok"] = bool(np.isfinite(f["c_max_rel_diff"]) and f["c_max_rel_diff"] <= c["c_repro_tol_rel"])
-        loc = r["id"].split("_")[1]
+        req = canales_requeridos(ns, raw_var, c3_exentos)
+        diff_val, diff_col = reproduccion_g11(A, B, req)
+        f["c_max_rel_diff"] = diff_val
+        f["c_dif_max_rel"] = diff_val
+        f["c_column"] = diff_col
+        f["c_columna"] = diff_col
+        f["c_ok"] = bool(np.isfinite(diff_val) and diff_val <= tol_rel)
+        
+        loc = caso.split("_")[1]
         d_req = []
-        for rele in c["d_reles_por_ubicacion"].get(loc, []):
+        d_relays = c.get("d_reles_por_ubicacion", c.get("d_relays_by_location", {}))
+        for rele in d_relays.get(loc, []):
             if B is None:
                 d_req.append(False)
                 continue
-            ok, det = lazos_g11(ns, B, rele, r["tipo_etiqueta"], c)
-            info = (r["source_variant"], rele) in informativos
-            lazos.append(dict(caso=r["id"], ctx=r["context"], rele=rele, ok=ok, informativo=info, detalle=det))
+            ok, det = lazos_g11(ns, B, rele, tipo, c)
+            info = (raw_var, rele) in informativos or (variante, rele) in informativos
+            lazos.append(dict(caso=caso, case_id=caso, ctx=ctx, context=ctx, rele=rele, relay=rele,
+                              ok=ok, informativo=info, informative=info, detalle=det, detail=det))
             if not info:
                 d_req.append(ok if ok is not None else False)
         f["d_ok"] = all(d_req) if d_req else None
@@ -1993,7 +2099,9 @@ def g11_resimulacion(cfg: Config, crit: dict):
     F.to_csv(o1, index=False)
     L.to_csv(o2, index=False)
     malos = int((~F[["a_ok", "b_ok", "c_ok"]].all(axis=1)).sum())
-    res = dict(problemas=prob, casos=len(F), reproduccion_max_rel=float(np.nanmax(F.c_dif_max_rel)) if len(F) else None,
+    c_diff_col = getattr(F, "c_max_rel_diff", getattr(F, "c_dif_max_rel", None))
+    repro_max = float(np.nanmax(c_diff_col)) if len(F) and c_diff_col is not None else None
+    res = dict(problemas=prob, casos=len(F), cases=len(F), reproduccion_max_rel=repro_max, reproduction_max_rel=repro_max,
                tipos_observados=F.groupby(["tipo", "observed_type"]).size().rename("cases").reset_index()
                if len(F) else None,
                lazos_diagnostico=L.groupby("ok", dropna=False).size().to_dict() if len(L) else {})
@@ -2005,21 +2113,39 @@ def g11_resimulacion(cfg: Config, crit: dict):
 
 
 def g7_bera(cfg: Config, crit: dict):
-    c = crit["G7_referencia_bera"]
-    ip = cfg.base_pf / "reference_pilot" / "pilot_index.csv"
+    c = crit.get("G7_referencia_bera", crit.get("G7_bera_reference", {}))
+    cand = [
+        cfg.dataset / "dataset_v1.1_en" / "reference_pilot",
+        cfg.dataset / "reference_pilot",
+        cfg.base_pf / "reference_pilot",
+        cfg.base_pf / "piloto_ninebus",
+        cfg.dataset / "piloto_ninebus",
+    ]
+    ip = None
+    for folder in cand:
+        if folder.exists():
+            p = labels.find(folder, "pilot_index.csv", "indice_piloto.csv")
+            if p.exists():
+                ip = p
+                break
+    if ip is None:
+        ip = cfg.dataset / "dataset_v1.1_en" / "reference_pilot" / "pilot_index.csv"
     res, evid = {}, []
     if ip.exists():
-        I = pd.read_csv(ip).drop_duplicates("id", keep="last")
-        cols = [x for x in ("err_I1_pct", "err_I2_pct", "err_I0_pct", "err_peak_pct") if x in I]
+        I = pd.read_csv(ip)
+        id_col = "case_id" if "case_id" in I.columns else "id"
+        I = I.drop_duplicates(id_col, keep="last")
+        cols = [x for x in ("err_I1_pct", "err_I2_pct", "err_I0_pct", "err_peak_pct") if x in I.columns]
         if cols:
             I = I[I[cols[0]].notna()]
             res["pares_con_error"] = len(I)
-            res["error_por_viento"] = aplanar(I.groupby("wind_speed_ms")[cols].agg(["mean", "median"]).round(1)
+            wind_col = "wind_speed_ms" if "wind_speed_ms" in I.columns else "viento_ms"
+            res["error_por_viento"] = aplanar(I.groupby(wind_col)[cols].agg(["mean", "median"]).round(1)
                                               .reset_index()).to_dict("records")
         evid.append(ip)
     else:
         res["indice_piloto"] = f"does not exist: {ip}"
-    res["cifras_paper"] = c["cifras_paper"]
+    res["cifras_paper"] = c.get("cifras_paper", c.get("paper_figures", {}))
     return resultado("G7", "Contrast with the published reference (Bera)", "INFORMATIVE" if ip.exists() else "PENDING",
                      "report error per wind speed together with the correlations; it is not independent validation", res, evid)
 
@@ -2139,12 +2265,13 @@ def g8_reproducibilidad(cfg: Config, crit: dict, ejecutar_reproceso: bool = True
                                          .replace("<REPO>", str(cfg.repo)))
         if not p.exists() or not q.exists():
             r["paquete_faltantes"].append(rel_repo)
-        elif sha256(p) != sha256(q):
+        elif sha256(p) != sha256(q) and sha256_normalizado(p) != sha256_normalizado(q):
             r["paquete_distintos"].append(rel_repo)
     for p in sorted((cfg.repo / "pipeline").glob("*.py")):
-        if not (cfg.base_pf / p.name).exists():
+        q = cfg.base_pf / p.name
+        if not q.exists():
             r["paquete_faltantes"].append(f"active copy of pipeline/{p.name}")
-        elif sha256(p) != sha256(cfg.base_pf / p.name) and f"pipeline/{p.name}" not in r["paquete_distintos"]:
+        elif sha256(p) != sha256(q) and sha256_normalizado(p) != sha256_normalizado(q) and f"pipeline/{p.name}" not in r["paquete_distintos"]:
             r["paquete_distintos"].append(f"pipeline/{p.name}")
     estado, prob = decidir_g8(r, c)
     return resultado("G8", "Reproducibility of the processing and package to be published", estado,

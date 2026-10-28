@@ -156,8 +156,8 @@ Confirma que el generador escribe los nuevos nombres de columnas y carpetas (`ca
 ```powershell
 Set-Location "d:\Archivos de programa\DigSILENT\PowerFactory 2021 SP2\Python\3.9"
 
-# Asegurarse de que PowerFactory GUI esté cerrado antes de ejecutar
-py -3.9 -c "import generate_event_matrix; print('Import OK')"
+# Verificación de sintaxis estática (sin instanciar PowerFactory ni iniciar el generador)
+py -3.9 -m py_compile generate_event_matrix.py
 ```
 
 Si desea correr una muestra corta de prueba en PowerFactory:

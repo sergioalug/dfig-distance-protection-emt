@@ -22,7 +22,7 @@ event family and its factors (paper, Tables III and IV):
 | F9 | `F9_MANIOBRA` | Switching | +20/40 % load at 0 and 90° | 84 |
 | | | | 673 definitions × 7 contexts | 4711 |
 
-The seven contexts are DFIG and synchronous equivalent (SYNC_EQ) at 8, 9 and 11 m/s, and no farm (SIN_PARQUE). The
+The seven contexts are DFIG and synchronous generator (SYNC_EQ) at 8, 9 and 11 m/s, and no farm (SIN_PARQUE). The
 family definitions are in `familias()` of `pipeline/generate_event_matrix.py`.
 
 ## Stage 0 - Reference dataset (`reference_dataset/`, plain Python)
@@ -83,6 +83,6 @@ line, Z2 0.3 s, Z3 1.0 s, directional element with pre-fault memory voltage, con
 
 | Item | Code |
 |---|---|
-| Agreement with the published reference (316 pairs, correlations 0.97-0.99) | `pipeline/compare_pilot_with_reference.py` |
+| Agreement with the published reference (236 pilot cases at 8, 9 and 11 m/s, correlations 0.970-0.989) | `pipeline/compare_pilot_with_reference.py` |
 | Relay chain against known impedances, sequence construction, timers and PSB | `relay_validation/test_core.py`, `test_integration.py` |
 | Integrity, coverage, waveform sanity, analytical response (m·Z_L and infeed law), EMT-step convergence, pair equivalence, event re-simulation, reproducibility | `verification/` (see its README) |

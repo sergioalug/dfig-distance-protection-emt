@@ -1,13 +1,14 @@
 # Reproducible EMT studies of distance protection with DFIG wind farms and power swings
 
 Code that accompanies the conference paper *"A Methodology for Reproducible EMT Studies of Distance Protection with
-DFIG Wind Farms and Power Swings"* (S. A. Uribe Gómez, C. A. Orozco Henao, J. M. Rey López, School of Electrical,
+DFIG Wind Farms and Power Swings"* (S. A. Uribe Gómez, C. Orozco-Henao, J. M. Rey, School of Electrical,
 Electronic and Telecommunications Engineering, Universidad Industrial de Santander, Colombia), part of the MSc project
 *Distance protection strategy for power transmission lines based on data analytics*.
 
-The repository contains **code and documentation only**. The PowerFactory project and the generated records
-are not stored here; see [Data](#data). The records comprise 4711 base cases, 2295 network-variant cases and
-148 119 labelled relay windows.
+The repository contains the code, the documentation and the PowerFactory project of the test system
+([`model/`](model/)). The generated records are published on Zenodo,
+doi [10.5281/zenodo.23867933](https://doi.org/10.5281/zenodo.23867933); see [Data](#data). The records comprise
+4711 base cases, 2295 network-variant cases and 148 119 labelled relay windows.
 
 ## Motivation
 
@@ -193,6 +194,7 @@ reference_dataset/   exploration, labelling and consolidation of the reference d
 relay_validation/    instrumented reprocessing of the reference relay and its unit tests (stages 7-8)
 verification/        computational verification of the records (stage 8): gates G1-G11
 docs/                methodology, data dictionary and known limitations
+model/               PowerFactory 2021 SP2 project "Nine-bus System" used to generate the records
 provenance/          map between the original (Spanish) files and this English version
 tools/               dataset index builder, label migration and translation checker
 ```
@@ -225,14 +227,16 @@ them.
 
 ## Data
 
-The following items are not in this repository. The location of the public release is to be defined.
+The records are published on Zenodo with a ReadMe that documents their organization and format. The other items are
+listed for reproduction.
 
 | Item | Location |
 |---|---|
 | Published reference dataset of Bera *et al.* [2] | IEEE DataPort, doi [10.21227/a8wa-zw47](https://doi.org/10.21227/a8wa-zw47) |
 | Consolidated reference dataset | output of `reference_dataset/consolidate_reference_dataset.ipynb` |
-| Fitted PowerFactory project "Nine-bus System" | PowerFactory database |
-| Records `campaign_base/`, `campaign_networks/`, `reference_pilot/` and analysis outputs `relay_results_*` | next to the scripts |
+| Fitted PowerFactory project "Nine-bus System" | [`model/Nine-bus System.pfd`](model/) (PowerFactory 2021 SP2 export) |
+| Records `campaign_base/`, `campaign_networks/`, `reference_pilot/` | Zenodo, doi [10.5281/zenodo.23867933](https://doi.org/10.5281/zenodo.23867933) |
+| Analysis outputs `relay_results_*` | written next to the scripts |
 
 **Language of the data.** Since v1.1, all data labels, folder names, files, columns and values are in English, for
 example `case_index.csv`, `family = F1_FAULT` and `source_variant = NO_FARM`.
@@ -268,10 +272,22 @@ blanked.
 | `v1.0` | English code, Spanish data labels |
 | `v1.1` | data labels standardised to English with read aliases. Superseded by v1.1.1 |
 | `v1.1.1` | fixes to the verification after the relabelling (G7, G8, G10, G11). Outputs identical to v1.0 |
+| `v1.1.2` | adds the PowerFactory project, license, citation metadata and the link to the published records. Code unchanged |
 
 ## License
 
-To be defined.
+The code and the PowerFactory project are released under the MIT License (see [`LICENSE`](LICENSE)). The records on
+Zenodo are released under CC BY 4.0.
+
+## How to cite
+
+Until the conference paper is published, cite the records:
+
+S. A. Uribe Gómez, C. Orozco-Henao, and J. M. Rey, "Paired DFIG and synchronous-generator EMT records for distance
+protection studies in an IEEE nine-bus system," version 1.1, Zenodo, 2026, doi:
+[10.5281/zenodo.23867933](https://doi.org/10.5281/zenodo.23867933).
+
+The citation of this code is in [`CITATION.cff`](CITATION.cff) (GitHub shows it under "Cite this repository").
 
 ## References
 

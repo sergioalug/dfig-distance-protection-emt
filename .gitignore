@@ -9,6 +9,7 @@
 *.svg
 *.zip
 *.pfd
+!model/*.pfd
 *.dz
 *.txt
 !requirements.txt

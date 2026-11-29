@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it and the dataset it produced."
+title: "Code for Reproducible EMT Studies of Distance Protection with DFIG Wind Farms and Power Swings"
+type: software
+version: 1.1.2
+license: MIT
+authors:
+  - family-names: "Uribe Gómez"
+    given-names: "Sergio Alejandro"
+    affiliation: "Universidad Industrial de Santander"
+  - family-names: "Orozco-Henao"
+    given-names: "César"
+    affiliation: "Universidad Industrial de Santander"
+  - family-names: "Rey"
+    given-names: "Juan M."
+    affiliation: "Universidad Industrial de Santander"
+keywords:
+  - distance protection
+  - DFIG
+  - EMT simulation
+  - power swing
+  - PowerFactory
+references:
+  - type: dataset
+    title: "Paired DFIG and Synchronous-Generator EMT Records for Distance Protection Studies in an IEEE Nine-Bus System"
+    version: "1.1"
+    doi: 10.5281/zenodo.23867933
+    authors:
+      - family-names: "Uribe Gómez"
+        given-names: "Sergio Alejandro"
+      - family-names: "Orozco-Henao"
+        given-names: "César"
+      - family-names: "Rey"
+        given-names: "Juan M."

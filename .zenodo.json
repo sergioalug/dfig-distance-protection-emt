@@ -1,0 +1,40 @@
+{
+  "upload_type": "software",
+  "title": "Code for Reproducible EMT Studies of Distance Protection with DFIG Wind Farms and Power Swings",
+  "description": "Code and PowerFactory project used to generate, run and verify the EMT simulation campaign of an IEEE nine-bus system with a 200-MW DFIG wind farm in DIgSILENT PowerFactory 2021 SP2. It includes the PowerFactory project of the test system, the case-generation and simulation pipeline, the comparison with a public DFIG reference dataset, the reference distance-relay validation, the verification checks, and documentation (methodology, data dictionary and known limitations). The records produced with this code are published at https://doi.org/10.5281/zenodo.23867933.",
+  "creators": [
+    {
+      "name": "Uribe Gómez, Sergio Alejandro",
+      "affiliation": "Universidad Industrial de Santander"
+    },
+    {
+      "name": "Orozco-Henao, César",
+      "affiliation": "Universidad Industrial de Santander"
+    },
+    {
+      "name": "Rey, Juan M.",
+      "affiliation": "Universidad Industrial de Santander"
+    }
+  ],
+  "license": "MIT",
+  "language": "eng",
+  "keywords": [
+    "distance protection",
+    "DFIG",
+    "wind farm",
+    "EMT simulation",
+    "power swing",
+    "Zone 3",
+    "PowerFactory",
+    "IEEE nine-bus system"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.23867933",
+      "relation": "isSupplementTo",
+      "resource_type": "dataset",
+      "scheme": "doi"
+    }
+  ],
+  "version": "1.1.2"
+}
